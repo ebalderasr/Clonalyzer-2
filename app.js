@@ -11,20 +11,22 @@ let pyodide = null;
 let results = null;
 let selectedFile = null;
 let postFeedVisible = true;
+const chartEdits = new Map();
+let plotlyLoadPromise = null;
 
 // ── DOM refs (populated after DOMContentLoaded) ────────────────────────────────
 let elInitBar, elInitMsg, elInitSection;
 let elUploadSection, elDropZone, elFileInput, elAnalyzeBtn, elAnalyzeHint;
 let elProcessSection, elProcessBar, elProcessMsg;
 let elResultsSection;
-let elExpPhaseStartInput, elExpPhaseInput, elSkipFirstRow;
+let elExpPhaseStartInput, elExpPhaseInput;
 let elFluorGFP, elFluorTMRM, elFluorBODIPY, elFluorCellROX;
 
 // ── Plotly config used for all interactive charts ──────────────────────────────
 const PLOTLY_CONFIG = {
     responsive:              true,
     displayModeBar:          true,
-    modeBarButtonsToRemove:  ["select2d", "lasso2d", "autoScale2d"],
+    modeBarButtonsToRemove:  ["select2d", "lasso2d"],
     displaylogo:             false,
     toImageButtonOptions:    { format: "png", width: 900, height: 500, scale: 2 },
 };
@@ -45,7 +47,6 @@ document.addEventListener("DOMContentLoaded", () => {
     elResultsSection     = document.getElementById("results-section");
     elExpPhaseStartInput = document.getElementById("exp-phase-start");
     elExpPhaseInput      = document.getElementById("exp-phase-end");
-    elSkipFirstRow       = document.getElementById("skip-first-row");
     elFluorGFP           = document.getElementById("fluor-gfp");
 
     // Culture mode radio cards — update visual selection state on change
@@ -71,6 +72,9 @@ document.addEventListener("DOMContentLoaded", () => {
 // ── Pyodide initialization ─────────────────────────────────────────────────────
 async function initPyodide() {
     try {
+        hide(document.getElementById("btn-retry-init"));
+        elInitMsg.style.color = "var(--md-text)";
+        await ensurePlotly();
         setInitProgress("Loading Python runtime…", 15);
         setInitStep(1, "active");
         pyodide = await loadPyodide();
@@ -94,10 +98,50 @@ async function initPyodide() {
         show(elUploadSection);
         hide(elInitSection);
     } catch (err) {
-        elInitMsg.textContent = "Error loading Python environment: " + err.message;
+        elInitMsg.textContent = "Error loading application: " + err.message;
         elInitMsg.style.color = "var(--md-error)";
         console.error(err);
+        let retry = document.getElementById("btn-retry-init");
+        if (!retry) {
+            retry = document.createElement("button");
+            retry.id = "btn-retry-init";
+            retry.className = "btn-md-outlined";
+            retry.textContent = "Retry loading";
+            retry.onclick = initPyodide;
+            elInitSection.appendChild(retry);
+        }
+        show(retry);
     }
+}
+
+async function ensurePlotly() {
+    if (window.Plotly?.newPlot) return;
+    if (plotlyLoadPromise) return plotlyLoadPromise;
+    plotlyLoadPromise = (async () => {
+        const sources = ["vendor/plotly-2.35.2.min.js",
+            "https://cdn.plot.ly/plotly-2.35.2.min.js",
+            "https://cdn.jsdelivr.net/npm/plotly.js-dist@2.35.2/plotly.min.js"];
+        for (const src of sources) {
+            try {
+                await new Promise((resolve, reject) => {
+                    const script = document.createElement("script");
+                    const timer = setTimeout(() => {
+                        script.remove();
+                        reject(new Error("Timeout"));
+                    }, 12000);
+                    script.src = src;
+                    script.onload = () => { clearTimeout(timer); resolve(); };
+                    script.onerror = () => { clearTimeout(timer); script.remove(); reject(new Error(src)); };
+                    document.head.appendChild(script);
+                });
+                if (window.Plotly?.newPlot) return;
+            } catch (err) { console.warn("Could not load Plotly:", src); }
+        }
+        throw new Error("No se pudo cargar Plotly para dibujar las gráficas. Reintenta la carga; " +
+            "si publicas la app, incluye la carpeta vendor junto a index.html.");
+    })();
+    try { await plotlyLoadPromise; }
+    finally { plotlyLoadPromise = null; }
 }
 
 function setInitStep(n, state) {
@@ -178,10 +222,17 @@ async function handleFile(file) {
     setProcessProgress("Reading file…", 2);
 
     try {
+        elAnalyzeBtn.disabled = true;
+        hide(document.getElementById("analysis-error"));
+        await ensurePlotly();
         const csvText       = await file.text();
-        const expPhaseStart = parseFloat(elExpPhaseStartInput.value) || 0.0;
-        const expPhaseEnd   = parseFloat(elExpPhaseInput.value) || 96.0;
-        const skipFirstRow  = elSkipFirstRow.checked;
+        const expPhaseStart = Number(elExpPhaseStartInput.value);
+        const expPhaseEnd   = Number(elExpPhaseInput.value);
+        if (!elExpPhaseStartInput.value || !elExpPhaseInput.value ||
+            !Number.isFinite(expPhaseStart) || !Number.isFinite(expPhaseEnd) ||
+            expPhaseStart < 0 || expPhaseEnd <= expPhaseStart) {
+            throw new Error("La ventana exponencial requiere 0 ≤ inicio < fin, en horas.");
+        }
         const selectedMode  = document.querySelector('input[name="culture-mode"]:checked')?.value ?? "batch";
         const useVolume     = selectedMode === "fedbatch";
 
@@ -197,15 +248,18 @@ async function handleFile(file) {
         pyodide.globals.set("_csv_text",        csvText);
         pyodide.globals.set("_exp_start",       expPhaseStart);
         pyodide.globals.set("_exp_end",         expPhaseEnd);
-        pyodide.globals.set("_skip_first_row",  skipFirstRow);
+        pyodide.globals.set("_skip_first_row",  null);
+        pyodide.globals.set("_volume_after_sampling", document.getElementById("volume-basis").value === "after");
         pyodide.globals.set("_use_volume",      useVolume);
         pyodide.globals.set("_fluor_channels",  fluorChannels);
 
         const pyResult = await pyodide.runPythonAsync(
-            `run_analysis(_csv_text, _exp_start, _exp_end, _skip_first_row, _progress_cb, _use_volume, _fluor_channels)`
+            `run_analysis(_csv_text, _exp_start, _exp_end, _skip_first_row, _progress_cb, _use_volume, _fluor_channels, _volume_after_sampling)`
         );
 
         results = deepConvert(pyResult);
+        pyResult.destroy();
+        chartEdits.clear();
 
         displayResults(results);
         hide(elProcessSection);
@@ -213,14 +267,21 @@ async function handleFile(file) {
         elResultsSection.scrollIntoView({ behavior: "smooth" });
 
     } catch (err) {
-        setProcessProgress("Error: " + err.message, 0);
-        elProcessBar.classList.add("bg-danger");
         console.error(err);
-        setTimeout(() => {
-            hide(elProcessSection);
-            show(elUploadSection);
-            elProcessBar.classList.remove("bg-danger");
-        }, 4000);
+        hide(elProcessSection);
+        show(elUploadSection);
+        let error = document.getElementById("analysis-error");
+        if (!error) {
+            error = document.createElement("div");
+            error.id = "analysis-error";
+            error.className = "alert alert-danger";
+            error.setAttribute("role", "alert");
+            elUploadSection.prepend(error);
+        }
+        error.textContent = "Error: " + err.message;
+        show(error);
+    } finally {
+        elAnalyzeBtn.disabled = false;
     }
 }
 
@@ -233,6 +294,14 @@ function setProcessProgress(msg, pct) {
 // ── Results rendering ──────────────────────────────────────────────────────────
 function displayResults(r) {
     renderInfoCards(r.info);
+    const notes = document.getElementById("data-quality-notes");
+    notes.replaceChildren();
+    for (const message of r.info.warnings || []) {
+        const li = document.createElement("li");
+        li.textContent = message;
+        notes.appendChild(li);
+    }
+    document.getElementById("data-quality").classList.toggle("d-none", !notes.children.length);
     renderColorPickers(r.info.clones, r.info.palette || {});
 
     // Show/hide mode warnings
@@ -330,8 +399,10 @@ async function applyCloneColors() {
         pyodide.globals.set("_palette_json", JSON.stringify(palette));
         const pyResult = await pyodide.runPythonAsync("regenerate_plots(_palette_json)");
         const newPlots = deepConvert(pyResult);
+        pyResult.destroy();
 
         results.plots = newPlots;
+        results.info.palette = palette;
         renderPlotTab("tab-scatter",      newPlots.scatter);
         renderPlotTab("tab-lines",        newPlots.lines);
         renderPlotTab("tab-bars",         newPlots.bars);
@@ -432,6 +503,7 @@ function renderPlotTab(tabId, plotsData) {
 
     // Build card grid, inserting section headers for __section__ sentinels
     const allEntries = Object.entries(plotsData || {});
+    container.querySelectorAll(".js-plotly-plot").forEach(div => Plotly.purge(div));
     container.innerHTML = allEntries.map(([fname, spec]) => {
         if (fname.startsWith("__section__")) {
             const title = fname.slice("__section__".length);
@@ -453,9 +525,97 @@ function renderPlotTab(tabId, plotsData) {
     // Render each Plotly chart (skip sentinels)
     for (const [fname, spec] of allEntries) {
         if (!fname.startsWith("__section__") && spec) {
-            Plotly.newPlot(`plot-${tabId}-${fname}`, spec.traces, spec.layout, PLOTLY_CONFIG);
+            const plotId = `plot-${tabId}-${fname}`;
+            const edit = chartEdits.get(plotId);
+            if (edit) applyChartEdit(spec, edit);
+            Plotly.newPlot(plotId, spec.traces, spec.layout, PLOTLY_CONFIG);
+            attachChartEditor(document.getElementById(plotId), spec);
         }
     }
+}
+
+function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, c =>
+        ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+}
+
+function applyChartEdit(spec, edit) {
+    spec.layout.title = {text: edit.title};
+    spec.layout.margin = {...spec.layout.margin, t: edit.title ? 55 : 20};
+    for (const axis of ["xaxis", "yaxis"]) {
+        spec.layout[axis] = {...spec.layout[axis], ...edit[axis]};
+    }
+    for (const trace of spec.traces) {
+        if (trace.type === "scatter") {
+            trace.marker = {...trace.marker, size: edit.markerSize};
+            trace.line = {...trace.line, width: edit.lineWidth};
+        }
+        if (trace.error_y) trace.error_y.visible = edit.errors;
+    }
+}
+
+function attachChartEditor(plot, spec) {
+    const details = document.createElement("details");
+    details.className = "chart-editor p-3 border-top";
+    const titleText = v => typeof v === "string" ? v : v?.text || "";
+    const field = (name, label, value, type = "text") => `<label class="small">${label}
+        <input class="form-control form-control-sm" name="${name}" type="${type}"
+               ${type === "number" ? 'step="any"' : ''} value="${escapeHtml(value ?? "")}"></label>`;
+    const axisFields = (axis, prefix) => {
+        const cfg = spec.layout[axis] || {};
+        const numeric = cfg.type !== "category";
+        const bounds = cfg.autorange ? [] : (cfg.range || []);
+        const raw = value => value == null ? "" : cfg.type === "log" ? 10 ** value : value;
+        return field(`${prefix}label`, `${prefix.toUpperCase()} label`, titleText(cfg.title)) +
+            (numeric ? field(`${prefix}min`, `${prefix.toUpperCase()} minimum`, raw(bounds[0]), "number") +
+             field(`${prefix}max`, `${prefix.toUpperCase()} maximum`, raw(bounds[1]), "number") +
+             `<label class="small"><input type="checkbox" name="${prefix}log" ${cfg.type === "log" ? 'checked' : ''}> Log scale</label>` : "");
+    };
+    details.innerHTML = `<summary class="small">Customize chart</summary><form class="mt-2">
+        <div class="chart-editor-fields">
+        ${field("title", "Title", titleText(spec.layout.title))}
+        ${axisFields("xaxis", "x")}${axisFields("yaxis", "y")}
+        ${field("markerSize", "Marker size", spec.traces.find(t => t.marker?.size)?.marker.size || 8, "number")}
+        ${field("lineWidth", "Line width", spec.traces.find(t => t.line?.width)?.line.width || 2, "number")}
+        <label class="small"><input type="checkbox" name="errors" ${spec.traces.some(t => t.error_y?.visible) ? 'checked' : ''}> Error bars (SD)</label>
+        </div><p class="small text-muted mt-2 mb-2">Blank limits use automatic scaling. Changes are included in ZIP and PDF exports.</p>
+        <button class="btn-md-outlined" type="submit">Apply</button>
+        <span class="chart-editor-status small ms-2" role="status"></span></form>`;
+    details.querySelector("form").addEventListener("submit", async event => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const data = new FormData(form);
+        const status = details.querySelector(".chart-editor-status");
+        try {
+            const edit = {title: data.get("title"), errors: data.has("errors")};
+            for (const [name, max] of [["markerSize", 40], ["lineWidth", 12]]) {
+                const value = Number(data.get(name));
+                if (!Number.isFinite(value) || value <= 0 || value > max) throw new Error(`${name}: use a value > 0 and ≤ ${max}.`);
+                edit[name] = value;
+            }
+            for (const [axis, prefix] of [["xaxis", "x"], ["yaxis", "y"]]) {
+                const category = spec.layout[axis]?.type === "category";
+                const log = data.has(`${prefix}log`);
+                const bounds = ["min", "max"].map(key => {
+                    const raw = data.get(prefix + key);
+                    if (raw == null || raw.trim() === "") return null;
+                    const value = Number(raw);
+                    if (!Number.isFinite(value) || (log && value <= 0)) throw new Error("Log limits must be positive; all limits must be finite.");
+                    return value;
+                });
+                if (bounds.every(v => v !== null) && bounds[0] >= bounds[1]) throw new Error("Minimum must be less than maximum.");
+                edit[axis] = {title: {text: data.get(prefix + "label")},
+                    type: category ? "category" : log ? "log" : "linear",
+                    autorange: bounds.every(v => v === null),
+                    range: bounds.map(v => v === null ? null : log ? Math.log10(v) : v)};
+            }
+            applyChartEdit(spec, edit);
+            await Plotly.react(plot, spec.traces, spec.layout, PLOTLY_CONFIG);
+            chartEdits.set(plot.id, edit);
+            status.textContent = "Applied";
+        } catch (err) { status.textContent = err.message; }
+    });
+    plot.parentElement.appendChild(details);
 }
 
 // ── ZIP download ───────────────────────────────────────────────────────────────
@@ -469,6 +629,8 @@ async function downloadZip() {
         const zip = new JSZip();
         zip.file("data_kinetics_processed.csv", results.processed_csv);
         zip.file("data_exp_phase_summary.csv",  results.summary_csv);
+        zip.file("analysis_notes.json", JSON.stringify(results.info, null, 2));
+        zip.file("chart_settings.json", JSON.stringify(Object.fromEntries(chartEdits), null, 2));
 
         const folders = {
             "plots/01_scatter":        results.plots.scatter,

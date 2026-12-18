@@ -1706,3 +1706,10 @@ body {
   .hc-footer-github { margin-left: auto; }
   .md-action-bar .md-action-hint { margin-left: 0; }
 }
+.chart-editor-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+.chart-editor summary { cursor: pointer; }

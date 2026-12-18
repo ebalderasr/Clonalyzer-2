@@ -55,7 +55,7 @@ Drag your CSV onto the drop zone or click to browse. The app accepts European de
 
 **Step 2 — Set the exponential phase window**
 
-Define the start and end time (h) of the exponential growth phase. Specific rates (µ, q values) are summarized separately for the exponential and stationary phases. Default: 0–96 h.
+Define the start and end time (h) of the exponential growth phase. Rates are labeled by phase; exponential summaries use complete intervals inside this window. Default: 0–96 h.
 
 <img src="Fig/step2.png" alt="Step 2 – Set kinetics window" width="700"/>
 
@@ -151,7 +151,7 @@ Metabolic yields use mass changes in the same way:
 
 $$Y_{Lac/Glc} = \frac{M_{Lac,2} - M_{Lac,1}}{M_{Glc,1} - M_{Glc,2}} \quad Y_{Glu/Gln} = \frac{M_{Glu,2} - M_{Glu,1}}{M_{Gln,1} - M_{Gln,2}}$$
 
-**Feed events are always excluded:** intervals where `is_post_feed` transitions `FALSE → TRUE` are skipped entirely. The apparent concentration change at those points reflects medium addition, not cellular metabolism.
+**Feed events are always excluded:** intervals ending at `is_post_feed = TRUE` are skipped entirely. The apparent concentration change at those points reflects medium addition, not cellular metabolism.
 
 ---
 
@@ -173,13 +173,15 @@ $$Y_{Lac/Glc} = \frac{M_{Lac,2} - M_{Lac,1}}{M_{Glc,1} - M_{Glc,2}} \quad Y_{Glu
 
 ## Input format
 
-### Required columns
+### Columns
+
+Only `t_hr`, `Clone`, `Rep` and `VCD` are mandatory. Other measurements may be omitted or left blank; rates require measurements at both ends of an interval. `is_post_feed` defaults to false when omitted. Clone and replicate identifiers are preserved as text, including leading zeros.
 
 | Column | Description | Units |
 |---|---|---|
 | `t_hr` | Culture time | h |
 | `Clone` | Clone identifier | — |
-| `Rep` | Biological replicate number | — |
+| `Rep` | Biological replicate identifier (text or number) | — |
 | `is_post_feed` | `TRUE` if sampled after a feed event | boolean |
 | `VCD` | Viable cell density | cells/mL |
 | `DCD` | Dead cell density | cells/mL |
@@ -192,20 +194,20 @@ $$Y_{Lac/Glc} = \frac{M_{Lac,2} - M_{Lac,1}}{M_{Glc,1} - M_{Glc,2}} \quad Y_{Glu
 
 Two CSV layouts are accepted:
 
-**With metadata row** *(default — keep "Skip first row" checked)*
+**With metadata row** *(detected automatically)*
 ```
 Culture time (h),  Clone ID,  Biological replicate, ...   ← ignored
 t_hr,              Clone,     Rep,                  ...   ← column names
 0,                 Control,   1,                    ...   ← data
 ```
 
-**Without metadata row** *(uncheck "Skip first row")*
+**Without metadata row** *(detected automatically)*
 ```
 t_hr,  Clone,  Rep,  ...   ← column names
 0,     Control,  1,  ...   ← data
 ```
 
-> European decimal commas (`1,5`) are accepted and converted automatically.
+> Comma, semicolon and tab separators are detected automatically. Decimal commas (`1,5`) are accepted in semicolon/tab files or quoted CSV fields. Invalid numbers and ambiguous duplicate samples are reported instead of silently discarded. Pre/post pairs at the same time are ordered automatically.
 
 ### Optional columns
 
@@ -219,10 +221,39 @@ Process variables (`OsM`, `pH`, `O2`, `CO2`) are also available in the time-seri
 | `O2` | Oxygen value as exported by the instrument |
 | `CO2` | CO2 value as exported by the instrument |
 | `Vol_mL` | Culture volume (mL) — required for Lote alimentado mass-balance mode |
+| `Vol_Removed_mL` | Volume withdrawn at that sample (mL); select whether `Vol_mL` was recorded before or after withdrawal |
 | `GFP_mean` / `GFP_std` | GFP fluorescence intensity (A.U.) |
 | `TMRM_mean` / `TMRM_std` | TMRM fluorescence intensity (A.U.) |
 | `Bodipy_mean` / `Bodipy_std` | BODIPY fluorescence intensity (A.U.) |
 | `CellROX_mean` / `CellROX_std` | CellROX fluorescence intensity (A.U.) |
+
+---
+
+## Calculation and plotting improvements
+
+- Plotly 2.35.2 is bundled in `vendor/`, with its licenses. A blocked Plotly CDN no longer prevents plotting. Loading checks offer fallback sources and a retry button. Pyodide and other external libraries still need internet on first load.
+- Time-series axes scale to the full experiment, including times beyond 270 h. Missing mean values break lines instead of drawing through gaps. Hover labels show replicate IDs or the number of measured replicates.
+- Each standard chart has a **Customize chart** panel for title, axis labels, limits, linear/log scales, marker size, line width and SD bars. Edits survive clone color changes and are used by ZIP/PDF exports.
+- Sampling corrections exclude withdrawn material from biological mass changes. With volumes recorded **after** withdrawal (the default), the interval starts at the recorded start volume and ends at `Vol_mL + Vol_Removed_mL`. With volumes recorded **before** withdrawal, the start is `Vol_mL − Vol_Removed_mL` and the end is the recorded end volume. Select the convention matching your records.
+- Exponential summaries use duration-weighted interval values per replicate, including μ, and exclude feed jumps and intervals crossing the window boundary. This changes results relative to the previous unweighted summary. Yields remain means of interval yields, not ratios over the entire phase. CSV exports include interval counts and coverage hours for each parameter.
+- Measurements are never forward-filled. Missing protein does not block growth/metabolic analysis. Glutamate after feeding is not reconstructed without feed composition, so qGlu coverage can be limited. Results show these limitations.
+- Carbon metrics cover the glucose, glutamine and lactate measured in the dataset. If an included component is missing, the interval carbon is unknown. Cumulative carbon stays unknown after an unknown biological interval. These metrics do not represent every carbon source in the medium.
+- The ZIP includes calculation notes and chart settings as JSON alongside CSVs and figures.
+
+## Local validation
+
+Serve the directory with `python3 -m http.server 8000`, then open `http://localhost:8000`.
+The app is static; calculations run through the existing Pyodide runtime.
+For native Python regression tests, install NumPy, pandas and SciPy in a virtual environment and run:
+
+```sh
+python -m unittest discover -s tests -v
+node --check app.js
+```
+
+The tests check unit conversions, sampling without metabolism, feed dilution exclusion,
+unequal interval durations, incomplete windows, missing measurements and CSV validation.
+See [the project review](docs/revision.md) for findings and remaining work.
 
 ---
 
@@ -258,6 +289,8 @@ Clonalyzer-2/
 ├── style.css           ← Material Design 3 custom styles
 ├── app.js              ← Pyodide init, UI logic, ZIP/PDF generation
 ├── clonalyzer.py       ← analysis pipeline (runs in-browser via Pyodide)
+├── vendor/             ← local Plotly bundle and licenses
+├── tests/              ← numerical and import regression tests
 └── Fig/                ← screenshot assets for this README
 ```
 

@@ -19,13 +19,13 @@
   <!-- Pyodide -->
   <script src="https://cdn.jsdelivr.net/pyodide/v0.26.2/full/pyodide.js"></script>
   <!-- Plotly.js -->
-  <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist@2.35.2/plotly.min.js"></script>
+  <script src="vendor/plotly-2.35.2.min.js"></script>
   <!-- JSZip + FileSaver -->
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=20261218-1" />
 </head>
 
 <body>
@@ -138,7 +138,7 @@
               <span class="csv-legend-swatch csv-swatch-req"></span>Required columns
             </span>
             <span class="csv-legend-item">
-              <span class="csv-legend-swatch csv-swatch-opt"></span>Optional process variables
+              <span class="csv-legend-swatch csv-swatch-opt"></span>Optional measurements and process variables
             </span>
             <span class="csv-legend-item">
               <span class="csv-legend-swatch csv-swatch-opt"></span>Optional columns (flow cytometry)
@@ -157,20 +157,20 @@
                   <th class="csv-th-req">t_hr</th>
                   <th class="csv-th-req">Clone</th>
                   <th class="csv-th-req">Rep</th>
-                  <th class="csv-th-req">is_post_feed</th>
+                  <th class="csv-th-opt">is_post_feed</th>
                   <th class="csv-th-req">VCD</th>
-                  <th class="csv-th-req">DCD</th>
-                  <th class="csv-th-req">Viab_pct</th>
-                  <th class="csv-th-req">rP_mg_L</th>
-                  <th class="csv-th-req">Glc_g_L</th>
-                  <th class="csv-th-req">Lac_g_L</th>
-                  <th class="csv-th-req">Gln_mM</th>
-                  <th class="csv-th-req">Glu_mM</th>
+                  <th class="csv-th-opt">DCD</th>
+                  <th class="csv-th-opt">Viab_pct</th>
+                  <th class="csv-th-opt">rP_mg_L</th>
+                  <th class="csv-th-opt">Glc_g_L</th>
+                  <th class="csv-th-opt">Lac_g_L</th>
+                  <th class="csv-th-opt">Gln_mM</th>
+                  <th class="csv-th-opt">Glu_mM</th>
                   <th class="csv-th-opt">OsM</th>
                   <th class="csv-th-opt">pH</th>
                   <th class="csv-th-opt">O2</th>
                   <th class="csv-th-opt">CO2</th>
-                  <th class="csv-th-req">Vol_mL</th>
+                  <th class="csv-th-opt">Vol_mL</th>
                   <th class="csv-th-opt">GFP_mean</th>
                   <th class="csv-th-opt">GFP_std</th>
                   <th class="csv-th-opt">TMRM_mean</th>
@@ -247,8 +247,8 @@
           <!-- Footnotes -->
           <div class="csv-footnotes">
             <span><strong>Row 1:</strong> descriptive labels — any text, ignored by the analyzer.</span>
-            <span><strong>Row 2:</strong> exact column names (case-sensitive) — the analyzer reads these.</span>
-            <span><strong>Rows 3+:</strong> numeric data. Add as many rows as sampling time points.</span>
+            <span><strong>Header:</strong> exact column names (case-sensitive), in row 1 or 2.</span>
+            <span><strong>Data:</strong> one row per sample; one pre/post pair per clone, replicate and time is allowed.</span>
           </div>
 
         </div>
@@ -257,13 +257,15 @@
       <!-- ② File format -->
       <div class="settings-group">
         <div class="settings-group-title">File format</div>
-        <div class="form-check" style="margin:0;">
-          <input class="form-check-input" type="checkbox" id="skip-first-row" checked />
-          <label class="form-check-label" for="skip-first-row">
-            First row contains descriptive labels (not column names)
-            <span style="color:var(--md-text-secondary);display:block;font-size:11.5px;margin-top:2px;">Uncheck if your CSV starts directly with column names on the first row.</span>
-          </label>
-        </div>
+        <p class="settings-group-context">Column names are detected in the first or second row.
+          Comma, semicolon and tab separators are accepted. Missing measurements stay empty.</p>
+        <label for="volume-basis">Vol_mL is recorded</label>
+        <select id="volume-basis" class="form-select form-select-sm">
+          <option value="after">After withdrawing the sample</option>
+          <option value="before">Before withdrawing the sample</option>
+        </select>
+        <p class="small text-muted mt-2">Used in fed-batch with Vol_Removed_mL (mL removed at that row).
+          This corrects sampling losses in mass balances.</p>
       </div>
 
       <!-- ③ Kinetics window -->
@@ -407,6 +409,11 @@
 
     <!-- ── Results ────────────────────────────────────────────────────────────── -->
     <div id="results-section" class="d-none">
+
+      <div id="data-quality" class="md-card d-none" role="status">
+        <h2 class="md-card-title">Data quality and calculation notes</h2>
+        <ul id="data-quality-notes" class="mb-0"></ul>
+      </div>
 
       <!-- Batch + post-feed warning -->
       <div id="batch-postfeed-warning" class="d-none md-card" role="alert"
@@ -742,34 +749,32 @@
 
           <h6>2.1 Loading and type coercion</h6>
           <p>
-            The CSV has two header rows: the first contains human-readable labels
-            (ignored) and the second contains the machine column names used internally.
-            All numeric columns are coerced with <code>pd.to_numeric(errors='coerce')</code>,
-            which converts any non-parseable cell (empty, text artefacts) to
-            <code>NaN</code> instead of raising an error. European decimal commas
-            (<em>e.g.</em> <code>1,5</code>) are replaced with periods before coercion.
+            Headers are detected in row 1 or 2, with comma, semicolon or tab delimiters.
+            Only t_hr, Clone, Rep and VCD are mandatory. Missing measurements stay
+            missing; invalid numbers, infinite values and ambiguous duplicate samples
+            produce a validation error. European decimal commas are accepted.
+            Clone and replicate identifiers are preserved as text.
           </p>
 
           <h6>2.2 Boolean parsing of <code>is_post_feed</code></h6>
           <p>
             The column accepts <code>TRUE</code> / <code>FALSE</code> (case-insensitive)
-            or <code>1</code> / <code>0</code>. Any other value is treated as
-            <code>False</code>.
+            or <code>1</code> / <code>0</code>, yes/no or sí/no. Blank or absent markers
+            mean false. Other values are rejected.
           </p>
 
-          <h6>2.3 Cytometry forward-fill</h6>
+          <h6>2.3 Missing measurements</h6>
           <p>
-            GFP and TMRM intensities are <em>per-cell</em> measurements. When a feed
-            is performed, the medium volume increases but the cells are the same — so
-            the fluorescence intensity is unaffected by dilution. To avoid spurious
-            <code>NaN</code> values at post-feed rows, the last valid pre-feed reading
-            within each Clone × Replicate group is propagated forward
-            (<code>ffill</code>) to the corresponding post-feed row.
+            No fluorescence or metabolite values are forward-filled. Interval rates
+            require both endpoints to be measured. Missing glutamate after a feed
+            is not inferred without feed composition. Carbon metrics require all
+            components measured somewhere in the dataset to be available in the
+            interval; after an unknown interval, cumulative carbon remains unknown.
           </p>
 
           <h6>2.4 Sorting</h6>
           <p>
-            The DataFrame is sorted by <strong>Clone → Rep → t_hr</strong> to guarantee
+            The DataFrame is sorted by <strong>Clone → Rep → t_hr → is_post_feed (pre before post)</strong> to guarantee
             that consecutive rows within a group are chronologically ordered before any
             interval calculation is performed.
           </p>
@@ -921,6 +926,13 @@
             <strong>total masses and total cell counts</strong> inside the reactor.
           </p>
 
+          <p>With <code>Vol_Removed_mL</code>, sampling losses are excluded from
+            mass changes, total cell changes and the cell integral. Select whether
+            volumes were recorded before or after sampling. For volumes recorded
+            after sampling, the biological end volume is
+            <code>Vol_mL + Vol_Removed_mL</code>. For volumes recorded before
+            sampling, the biological start volume is
+            <code>Vol_mL − Vol_Removed_mL</code>.</p>
           <h6 style="font-weight:400;color:var(--md-text-secondary);margin-left:16px;">4.3.1 Total viable cells and ITVC</h6>
           <div class="eq-block">$$TC = VCD \times V$$</div>
           <div class="eq-block">
@@ -974,8 +986,10 @@
           <p>
             Both limits are set in the upload form before running the analysis.
             The exponential-phase summary statistics (bar-chart tab) are computed as the
-            mean of interval rates across all replicates and timepoints strictly within
-            the defined window.
+            duration-weighted mean of complete biological intervals inside the window,
+            separately per replicate. Growth summaries use interval μ and exclude feed
+            dilution jumps. Bars show mean ± sample SD across replicates. Exported
+            summaries include interval counts and covered hours for every metric.
           </p>
 
           <!-- 6. Calculation modes summary -->
@@ -1080,6 +1094,6 @@
   <!-- Bootstrap JS -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <!-- App -->
-  <script src="app.js"></script>
+  <script src="app.js?v=20261218-1"></script>
 </body>
 </html>

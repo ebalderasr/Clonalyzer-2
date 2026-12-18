@@ -7,8 +7,10 @@ interactive rendering in the browser via Plotly.js.
 """
 
 import io
+import csv
 import json
 import math
+from itertools import islice
 import numpy as np
 import pandas as pd
 from scipy import stats
@@ -18,7 +20,6 @@ H_PER_DAY    = 24.0
 PG_PER_G     = 1e12
 PG_PER_MG    = 1e9
 MMOL_TO_PMOL = 1e9
-X_RANGE      = (-10, 270)
 
 # Molar masses for mass→molar rate conversions (g/mol).
 # pg/cell/day divided by g/mol yields pmol/cell/day exactly because:
@@ -36,9 +37,12 @@ PALETTE = ["#000000","#FF0066","#107F80","#F0E442",
            "#0072B2","#D55E00","#CC79A7","#999999"]
 
 # Columns that must be present in every dataset
-REQUIRED_COLS = ["t_hr","Clone","Rep",
-                 "VCD","DCD","Viab_pct","rP_mg_L",
-                 "Glc_g_L","Lac_g_L","Gln_mM","Glu_mM"]
+REQUIRED_COLS = ["t_hr", "Clone", "Rep", "VCD"]
+MEASUREMENT_COLS = ["DCD", "Viab_pct", "rP_mg_L", "Glc_g_L",
+                    "Lac_g_L", "Gln_mM", "Glu_mM"]
+REMOVED_COL = "Vol_Removed_mL"
+INTERVAL_START = "interval_start_hr"
+INTERVAL_DT = "interval_duration_h"
 
 # Vol_mL is OPTIONAL — its presence/absence determines the calculation scenario:
 #   present  → variable-volume: mass balances with ITVC normalization
@@ -290,7 +294,8 @@ def _active_fluor(df, fluor_set=None):
     fluor_set=None means all channels that have data are included."""
     return [
         (mc, rc, lbl) for mc, rc, lbl in FLUOR_CHANNELS
-        if mc in df.columns and (fluor_set is None or lbl in fluor_set)
+        if mc in df.columns and df[mc].notna().any()
+        and (fluor_set is None or lbl in fluor_set)
     ]
 
 def _v(x):
@@ -315,54 +320,106 @@ def _std0(x):
 
 # ── Loader ─────────────────────────────────────────────────────────────────────
 
-def _load(csv_text: str, skip_first_row: bool = True) -> pd.DataFrame:
-    header_row = 1 if skip_first_row else 0
-    df = pd.read_csv(io.StringIO(csv_text), header=header_row)
-    original_cols = set(df.columns)
+def _load(csv_text: str, skip_first_row=None) -> pd.DataFrame:
+    """Detect the delimiter and canonical header; never impute measurements.
 
-    # ── Required columns ──────────────────────────────────────────────────────
-    missing = [c for c in REQUIRED_COLS if c not in df.columns]
-    if missing:
-        raise ValueError(f"Missing required columns: {missing}")
-
-    # ── Optional: Vol_mL (scenario detection) ─────────────────────────────────
-    # Presence triggers variable-volume path; absence → constant-volume path.
-    # Do NOT synthesize a default here — _compute() handles the vol=1 fallback
-    # so that the scenario flag is unambiguous.
-
-    # ── Optional: is_post_feed (feed-event marker) ────────────────────────────
-    # Irrelevant for constant-volume / batch datasets; defaults to False.
-    if FEED_COL not in df.columns:
+    skip_first_row is retained for callers of the original API. A recognized
+    header in either of the first two records takes precedence over that hint.
+    """
+    csv_text = str(csv_text).lstrip("\ufeff")
+    candidates = []
+    for delimiter in [",", ";", "\t"]:
+        records = list(islice(csv.reader(io.StringIO(csv_text), delimiter=delimiter), 2))
+        for row_no, record in enumerate(records):
+            names = [c.strip() for c in record]
+            score = len(set(REQUIRED_COLS) & set(names))
+            candidates.append((score, row_no, delimiter, names))
+    score, header_row, delimiter, names = max(candidates, key=lambda c: c[0])
+    if score != len(REQUIRED_COLS):
+        raise ValueError("No se encontró el encabezado. Se requieren t_hr, Clone, Rep y VCD "
+                         "en la primera o segunda fila (separador: coma, punto y coma o tabulación).")
+    if len(names) != len(set(names)):
+        raise ValueError("Hay nombres de columna duplicados en el encabezado.")
+    try:
+        df = pd.read_csv(io.StringIO(csv_text), sep=delimiter, header=header_row,
+                         dtype=str, keep_default_na=False)
+    except pd.errors.ParserError as exc:
+        raise ValueError("El CSV tiene filas con distinto número de campos. "
+                         "Con decimales de coma, usa punto y coma como separador.") from exc
+    df.columns = names
+    original_cols = set(names)
+    df = df.apply(lambda s: s.str.strip()).replace("", np.nan).dropna(how="all")
+    if df.empty:
+        raise ValueError("El CSV no contiene mediciones.")
+    warnings = []
+    for col in ["Clone", "Rep"]:
+        if df[col].isna().any():
+            raise ValueError(f"{col}: hay identificadores vacíos.")
+        df[col] = df[col].astype(str)
+    if FEED_COL not in df:
         df[FEED_COL] = False
-    elif df[FEED_COL].dtype == object:
+    else:
+        tokens = df[FEED_COL].fillna("false").str.lower()
         true_values = {"true", "1", "si", "sí", "yes"}
-        df[FEED_COL] = (
-            df[FEED_COL].astype(str).str.lower().str.strip().isin(true_values)
-        )
-    df[FEED_COL] = df[FEED_COL].astype(bool)
-
-    # ── Numeric coercion ──────────────────────────────────────────────────────
-    numeric = (["t_hr","Rep","VCD","DCD","Viab_pct","rP_mg_L",
-                "Glc_g_L","Lac_g_L","Gln_mM","Glu_mM"] +
-               [c for c in PROCESS_COLS if c in df.columns] +
-               ([VOL_COL] if VOL_COL in df.columns else []) +
-               [c for c in OPTIONAL_COLS if c in df.columns])
+        false_values = {"false", "0", "no"}
+        invalid = ~tokens.isin(true_values | false_values)
+        if invalid.any():
+            raise ValueError("is_post_feed: usa TRUE/FALSE, 1/0 o sí/no.")
+        df[FEED_COL] = tokens.isin(true_values)
+    numeric = (["t_hr", "VCD"] + MEASUREMENT_COLS + PROCESS_COLS +
+               [VOL_COL, REMOVED_COL] + OPTIONAL_COLS)
     for col in numeric:
-        if df[col].dtype == object:
-            df[col] = df[col].str.replace(",", ".", regex=False)
-        df[col] = pd.to_numeric(df[col], errors="coerce")
-
-    df = df.sort_values(["Clone","Rep","t_hr"]).reset_index(drop=True)
+        if col not in df:
+            if col in MEASUREMENT_COLS:
+                df[col] = np.nan
+            continue
+        raw = df[col]
+        values = pd.to_numeric(raw.astype(str).str.replace(",", ".", regex=False), errors="coerce")
+        invalid = raw.notna() & (values.isna() | ~np.isfinite(values))
+        if invalid.any():
+            rows = (df.index[invalid] + header_row + 2).tolist()[:5]
+            raise ValueError(f"{col}: valores no numéricos o infinitos en filas {rows}.")
+        df[col] = values
+    for col in ["t_hr", "VCD"]:
+        if df[col].isna().any():
+            raise ValueError(f"{col}: no puede haber valores vacíos.")
+    nonnegative = ["t_hr", "VCD", "DCD", "rP_mg_L", "Glc_g_L", "Lac_g_L",
+                   "Gln_mM", "Glu_mM", REMOVED_COL]
+    for col in nonnegative:
+        if col in df and (df[col] < 0).any():
+            raise ValueError(f"{col}: hay valores negativos.")
+    if VOL_COL in df and (df[VOL_COL].dropna() <= 0).any():
+        raise ValueError("Vol_mL: el volumen debe ser mayor que cero.")
+    if ((df["Viab_pct"] < 0) | (df["Viab_pct"] > 100)).any():
+        raise ValueError("Viab_pct: la viabilidad debe estar entre 0 y 100.")
+    if df.duplicated(["Clone", "Rep", "t_hr", FEED_COL]).any():
+        raise ValueError("Hay muestras duplicadas para Clone × Rep × t_hr × is_post_feed. "
+                         "Usa identificadores de réplica distintos; se permite una pareja pre/post por tiempo.")
+    for col in MEASUREMENT_COLS + [c for c in OPTIONAL_COLS if c in df]:
+        count = int(df[col].isna().sum())
+        if count:
+            warnings.append(f"{col}: {count}/{len(df)} valores sin medir; no se rellenan ni se convierten en cero.")
+    keys = ["Clone", "Rep", "t_hr"]
+    pre_keys = pd.MultiIndex.from_frame(df.loc[~df[FEED_COL], keys])
+    post_keys = pd.MultiIndex.from_frame(df.loc[df[FEED_COL], keys])
+    unpaired = int((~post_keys.isin(pre_keys)).sum())
+    if unpaired:
+        warnings.append(f"{unpaired} muestras post-feed sin pareja pre-feed al mismo tiempo: "
+                        "el intervalo que termina en ellas se excluye por contener una alimentación.")
+    df = df.sort_values(["Clone", "Rep", "t_hr", FEED_COL], kind="stable").reset_index(drop=True)
     df.attrs["has_vol_col"] = VOL_COL in original_cols
     df.attrs["has_feed_col"] = FEED_COL in original_cols
-    df.attrs["has_true_postfeed"] = bool((df[FEED_COL] == True).any())
+    df.attrs["has_true_postfeed"] = bool(df[FEED_COL].any())
+    df.attrs["warnings"] = warnings
+    df.attrs["input_format"] = {"delimiter": delimiter, "header_row": header_row + 1}
     return df
 
 
 # ── Kinetics ───────────────────────────────────────────────────────────────────
 
 def _compute(df: pd.DataFrame, exp_start: float, exp_end: float,
-             use_volume: bool = True, fluor_set=None) -> pd.DataFrame:
+             use_volume: bool = True, fluor_set=None,
+             volume_after_sampling: bool = True) -> pd.DataFrame:
     """
     Compute kinetic and metabolic parameters for every consecutive interval
     within each Clone × Rep group.
@@ -402,19 +459,24 @@ def _compute(df: pd.DataFrame, exp_start: float, exp_end: float,
     # has_vol_global: fed-batch mode requested AND Vol_mL is present.
     # Per-interval use_mass_balance flag is set inside the group loop.
     has_vol_global = (VOL_COL in df.columns) and bool(use_volume)
+    active_fluor = _active_fluor(df, fluor_set)
 
-    out_cols = [MU, QGLC, QLAC, QGLC_PMOL, QLAC_PMOL, QP,
+    out_cols = [INTERVAL_START, INTERVAL_DT, MU, QGLC, QLAC, QGLC_PMOL, QLAC_PMOL, QP,
                 QGLN_H, QGLN_D, QGLU_H, QGLU_D,
                 Y_LG, Y_GQ, Y_XG, Y_XE, IVCD_INT, IVCD_CUM]
     if has_vol_global:
         out_cols += [ITVC_INT, ITVC_CUM]
-    out_cols += [rc for _, rc, _ in _active_fluor(df, fluor_set)]
+    out_cols += [rc for _, rc, _ in active_fluor]
     for col in out_cols:
         df[col] = np.nan
+    df["calculation_basis"] = "no_interval"
 
     for (_, _rep), grp in df.groupby(["Clone","Rep"], sort=False):
         idx = grp.index.tolist()
         ivcd_cum = itvc_cum = 0.0
+        df.at[idx[0], IVCD_CUM] = 0.0
+        if has_vol_global:
+            df.at[idx[0], ITVC_CUM] = 0.0
 
         # ── First feed event (fed-batch mode only) ────────────────────────────
         # Mass balance is applied only from the first is_post_feed=True row
@@ -429,14 +491,19 @@ def _compute(df: pd.DataFrame, exp_start: float, exp_end: float,
         for k in range(1, len(idx)):
             ip, ic = idx[k-1], idx[k]
             rp, rc = df.loc[ip], df.loc[ic]
+            df.at[ic, IVCD_CUM] = ivcd_cum
+            if has_vol_global:
+                df.at[ic, ITVC_CUM] = itvc_cum
 
-            # In fed-batch mode, skip the pre→post-feed dilution interval (not cellular activity).
-            # In batch mode the interval is left in; dt=0 at the same timepoint handles it.
-            if has_vol_global and (not rp[FEED_COL]) and rc[FEED_COL]:
+            # A feed jump cannot be interpreted as biological activity in either mode.
+            if rc[FEED_COL]:
+                df.at[ic, "calculation_basis"] = "feed_event_excluded"
                 continue
             dt = rc["t_hr"] - rp["t_hr"]
             if dt <= 0:
                 continue
+            df.at[ic, INTERVAL_START] = rp["t_hr"]
+            df.at[ic, INTERVAL_DT] = dt
 
             v1, v2 = rp["VCD"], rc["VCD"]
 
@@ -446,9 +513,38 @@ def _compute(df: pd.DataFrame, exp_start: float, exp_end: float,
             if pd.notna(v1) and pd.notna(v2) and v1 > 0 and v2 > 0:
                 df.at[ic, MU] = np.log(v2 / v1) / dt
 
+            # ── IVCD: always computed  (PDF §2.2) ─────────────────────────────
+            # IVCD_2 = IVCD_1 + (VCD_1 + VCD_2)/2 × Δt
+            ivcd_int  = 0.5 * (v1 + v2) * dt
+            ivcd_cum += ivcd_int
+            df.at[ic, IVCD_INT] = ivcd_int
+            df.at[ic, IVCD_CUM] = ivcd_cum
+
+            # ── Fluorescence rates of change ──────────────────────────────────
+            for mean_col, rate_col, _ in active_fluor:
+                f1, f2 = rp[mean_col], rc[mean_col]
+                if pd.notna(f1) and pd.notna(f2):
+                    df.at[ic, rate_col] = (f2 - f1) / dt
             # Mass balance only when: fed-batch mode enabled AND Vol_mL present
             # AND the interval starts at or after the first feed event.
             use_mass_balance = has_vol_global and (rp["t_hr"] >= t_first_feed)
+            df.at[ic, "calculation_basis"] = "mass_balance" if use_mass_balance else "concentration"
+
+            # Endpoint volumes before/after withdrawal: biological change must
+            # exclude the material removed with the sample. Concentrations do
+            # not change in a well-mixed withdrawal.
+            delta_ITVC = np.nan
+            if has_vol_global:
+                removed1 = rp.get(REMOVED_COL, 0.0)
+                removed2 = rc.get(REMOVED_COL, 0.0)
+                vol1 = rp[VOL_COL] - (0.0 if volume_after_sampling else removed1)
+                vol2 = rc[VOL_COL] + (removed2 if volume_after_sampling else 0.0)
+                if pd.notna(vol1) and pd.notna(vol2) and vol1 > 0 and vol2 > 0:
+                    delta_ITVC = 0.5 * (v1 * vol1 + v2 * vol2) * dt
+                    if delta_ITVC > 0:
+                        itvc_cum += delta_ITVC
+                        df.at[ic, ITVC_INT] = delta_ITVC
+                        df.at[ic, ITVC_CUM] = itvc_cum
 
             if use_mass_balance:
                 # ══════════════════════════════════════════════════════════════
@@ -459,8 +555,9 @@ def _compute(df: pd.DataFrame, exp_start: float, exp_end: float,
                 #   ΔITVC = (TC_1 + TC_2)/2 × Δt
                 #   q_i   = ΔM_i / ΔITVC
                 # ══════════════════════════════════════════════════════════════
-                vol1, vol2 = rp[VOL_COL], rc[VOL_COL]
                 if any(pd.isna(x) for x in [v1, v2, vol1, vol2]):
+                    continue
+                if vol1 <= 0 or vol2 <= 0:
                     continue
 
                 # TC = VCD [cells/mL] × V [mL]  →  [cells]
@@ -505,11 +602,6 @@ def _compute(df: pd.DataFrame, exp_start: float, exp_end: float,
                 delta_cells = TC2 - TC1                    # [cells]
                 glc_consumed_mmol = glc_consumed / MW_GLC * 1000.0
                 glu_produced_mmol = glu_produced           # [mmol]
-
-                # ITVC cumulative integral  (PDF eq. 3.3)
-                itvc_cum += delta_ITVC
-                df.at[ic, ITVC_INT] = delta_ITVC
-                df.at[ic, ITVC_CUM] = itvc_cum
 
             else:
                 # ══════════════════════════════════════════════════════════════
@@ -579,28 +671,17 @@ def _compute(df: pd.DataFrame, exp_start: float, exp_end: float,
             if glu_produced_mmol > 0:
                 df.at[ic, Y_XE] = delta_cells / glu_produced_mmol
 
-            # ── IVCD: always computed  (PDF §2.2) ─────────────────────────────
-            # IVCD_2 = IVCD_1 + (VCD_1 + VCD_2)/2 × Δt
-            ivcd_int  = 0.5 * (v1 + v2) * dt
-            ivcd_cum += ivcd_int
-            df.at[ic, IVCD_INT] = ivcd_int
-            df.at[ic, IVCD_CUM] = ivcd_cum
-
-            # ── Fluorescence rates of change ──────────────────────────────────
-            for mean_col, rate_col, _ in _active_fluor(df, fluor_set):
-                f1, f2 = rp[mean_col], rc[mean_col]
-                if pd.notna(f1) and pd.notna(f2):
-                    df.at[ic, rate_col] = (f2 - f1) / dt
-
     df[PHASE] = np.where(
         (df["t_hr"] >= exp_start) & (df["t_hr"] <= exp_end),
         PHASE_EXP, PHASE_STAT
     )
+    df["in_exp_window"] = (df[INTERVAL_START] >= exp_start) & (df["t_hr"] <= exp_end)
+    df.attrs["exp_window_h"] = exp_end - exp_start
     return df
 
 
 def _summarise(df: pd.DataFrame, fluor_set=None) -> pd.DataFrame:
-    exp = df[df[PHASE] == PHASE_EXP]
+    exp = df[(df[PHASE] == PHASE_EXP) & df["in_exp_window"]]
     rate_map = [(QGLC_PMOL,"qGlc_pmol_exp"),(QLAC_PMOL,"qLac_pmol_exp"),(QP,"qP_exp"),
                 (QGLN_D,"qGln_exp"),(QGLU_D,"qGlu_exp"),(QC_SPEC,"qC_exp"),
                 (Y_LG,"Y_Lac_Glc_exp"),(Y_GQ,"Y_Glu_Gln_exp"),
@@ -608,137 +689,63 @@ def _summarise(df: pd.DataFrame, fluor_set=None) -> pd.DataFrame:
     rate_map += [(rc, f"d{lbl}_dt_exp") for _, rc, lbl in _active_fluor(df, fluor_set)]
 
     records = []
-    for (clone, rep), grp in exp.groupby(["Clone","Rep"], sort=False):
-        row = {"Clone": clone, "Rep": rep}
-        vcd_v = grp["VCD"].dropna()
-        if len(vcd_v) >= 2:
-            t0 = grp.loc[vcd_v.index[0],  "t_hr"]
-            tf = grp.loc[vcd_v.index[-1], "t_hr"]
-            dt = tf - t0
-            if dt > 0 and vcd_v.iloc[0] > 0 and vcd_v.iloc[-1] > 0:
-                row["mu_exp"] = np.log(vcd_v.iloc[-1] / vcd_v.iloc[0]) / dt
-        for col, key in rate_map:
+    exp_groups = dict(tuple(exp.groupby(["Clone", "Rep"], sort=False)))
+    for (clone, rep), _ in df.groupby(["Clone","Rep"], sort=False):
+        grp = exp_groups.get((clone, rep), exp.iloc[:0])
+        row = {"Clone": clone, "Rep": rep, "exp_window_h": df.attrs["exp_window_h"]}
+        for col, key in [(MU, "mu_exp")] + rate_map:
             if col in grp.columns:
-                row[key] = grp[col].mean(skipna=True)
+                valid = grp[col].notna() & (grp[INTERVAL_DT] > 0)
+                row[key] = (np.average(grp.loc[valid, col], weights=grp.loc[valid, INTERVAL_DT])
+                            if valid.any() else np.nan)
+                row[f"{key}_n_intervals"] = int(valid.sum())
+                row[f"{key}_coverage_h"] = float(grp.loc[valid, INTERVAL_DT].sum())
         records.append(row)
     return pd.DataFrame(records)
 
 
 def _add_carbon_metrics(df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Add carbon-centric metrics inspired by the user's notebook workflow:
-    - qC_specific_pmol_C_cell_day
-    - Cumulative_Carbon_mol
+    """Carbon from the measured glucose, glutamine and lactate components.
 
-    qC uses already computed specific rates and counts only lactate uptake
-    (negative qLac) as carbon consumed.
-
-    Cumulative carbon is only computed when reactor volume is available,
-    because it relies on interval mass balances in the reactor.
+    Missing components remain missing. Cumulative uptake uses the same specific
+    rates and cell integral as the kinetic calculation, including withdrawal
+    correction; it cannot count feed or sampling as consumption.
     """
     df = df.copy()
-
-    available_q_sources = []
-    q_components = []
-
-    if QGLC_PMOL in df.columns and df[QGLC_PMOL].notna().any():
-        available_q_sources.append(QGLC_PMOL)
-        q_components.append(C_GLC * df[QGLC_PMOL].fillna(0.0))
-    if QGLN_D in df.columns and df[QGLN_D].notna().any():
-        available_q_sources.append(QGLN_D)
-        q_components.append(C_GLN * df[QGLN_D].fillna(0.0))
-    if QLAC_PMOL in df.columns and df[QLAC_PMOL].notna().any():
-        available_q_sources.append(QLAC_PMOL)
-        q_components.append(C_LAC * (-df[QLAC_PMOL]).clip(lower=0).fillna(0.0))
-
-    if q_components:
-        q_sum = q_components[0]
-        for comp in q_components[1:]:
-            q_sum = q_sum + comp
-        all_q_missing = df[available_q_sources].isna().all(axis=1)
-        df[QC_SPEC] = q_sum.mask(all_q_missing, np.nan)
-    else:
-        df[QC_SPEC] = np.nan
-
+    sources = [("Glc_g_L", QGLC_PMOL, C_GLC, MW_GLC),
+               ("Gln_mM", QGLN_D, C_GLN, 1000.0),
+               ("Lac_g_L", QLAC_PMOL, C_LAC, MW_LAC)]
+    sources = [s for s in sources if df[s[0]].notna().any()]
+    df[QC_SPEC] = np.nan
     df[C_CUM] = np.nan
     df[C_TOTAL] = np.nan
-    if VOL_COL not in df.columns:
+    if not sources:
         return df
-
-    total_components = []
-    total_avail = []
-    if df["Glc_g_L"].notna().any():
-        total_avail.append("Glc_g_L")
-        total_components.append(C_GLC * (df["Glc_g_L"] * df[VOL_COL] / 1000.0) / MW_GLC)
-    if "Gln_mM" in df.columns and df["Gln_mM"].notna().any():
-        total_avail.append("Gln_mM")
-        total_components.append(C_GLN * (df["Gln_mM"] * df[VOL_COL] / 1000.0) / 1000.0)
-    if df["Lac_g_L"].notna().any():
-        total_avail.append("Lac_g_L")
-        total_components.append(C_LAC * (df["Lac_g_L"] * df[VOL_COL] / 1000.0) / MW_LAC)
-
-    if total_components:
-        total_sum = total_components[0]
-        for comp in total_components[1:]:
-            total_sum = total_sum + comp
-        all_sources_missing = df[total_avail].isna().all(axis=1)
-        missing_volume = df[VOL_COL].isna()
-        df[C_TOTAL] = total_sum.mask(all_sources_missing | missing_volume, np.nan)
-
-    for (_, _rep), grp in df.groupby(["Clone", "Rep"], sort=False):
-        idx = grp.index.tolist()
-        cum_c_mol = 0.0
-
-        for k, ic in enumerate(idx):
-            if k == 0:
-                df.at[ic, C_CUM] = cum_c_mol
-                continue
-
-            ip = idx[k - 1]
-            rp, rc = df.loc[ip], df.loc[ic]
-
-            # Mirror the notebook logic: ignore the dilution-only pre-feed → post-feed jump.
-            if (not rp[FEED_COL]) and rc[FEED_COL]:
-                df.at[ic, C_CUM] = cum_c_mol
-                continue
-
-            dt = rc["t_hr"] - rp["t_hr"]
-            if pd.isna(dt) or dt <= 0:
-                df.at[ic, C_CUM] = cum_c_mol
-                continue
-
-            if pd.isna(rp[VOL_COL]) or pd.isna(rc[VOL_COL]):
-                df.at[ic, C_CUM] = cum_c_mol
-                continue
-
-            v1_l = rp[VOL_COL] / 1000.0
-            v2_l = rc[VOL_COL] / 1000.0
-
-            delta_c = 0.0
-            used_any_source = False
-
-            if pd.notna(rp["Glc_g_L"]) and pd.notna(rc["Glc_g_L"]):
-                d_glc_mol = max(0.0, (rp["Glc_g_L"] * v1_l - rc["Glc_g_L"] * v2_l) / MW_GLC)
-                delta_c += C_GLC * d_glc_mol
-                used_any_source = True
-
-            if "Gln_mM" in df.columns and pd.notna(rp["Gln_mM"]) and pd.notna(rc["Gln_mM"]):
-                d_gln_mol = max(0.0, (rp["Gln_mM"] * v1_l - rc["Gln_mM"] * v2_l) / 1000.0)
-                delta_c += C_GLN * d_gln_mol
-                used_any_source = True
-
-            if pd.notna(rp["Lac_g_L"]) and pd.notna(rc["Lac_g_L"]):
-                d_lac_mol = max(0.0, (rp["Lac_g_L"] * v1_l - rc["Lac_g_L"] * v2_l) / MW_LAC)
-                delta_c += C_LAC * d_lac_mol
-                used_any_source = True
-
-            if not used_any_source:
-                df.at[ic, C_CUM] = cum_c_mol
-                continue
-
-            cum_c_mol += delta_c
-            df.at[ic, C_CUM] = cum_c_mol
-
+    components = []
+    for _, rate, carbon, _ in sources:
+        q = df[rate]
+        components.append(carbon * ((-q).clip(lower=0) if rate == QLAC_PMOL else q))
+    df[QC_SPEC] = pd.concat(components, axis=1).sum(axis=1, min_count=len(components))
+    if VOL_COL not in df:
+        return df
+    amounts = [carbon * df[col] * df[VOL_COL] / 1000.0 / mw
+               for col, _, carbon, mw in sources]
+    df[C_TOTAL] = pd.concat(amounts, axis=1).sum(axis=1, min_count=len(amounts))
+    if ITVC_INT not in df:
+        return df
+    uptake = []
+    for _, rate, carbon, _ in sources:
+        q = -df[rate] if rate == QLAC_PMOL else df[rate]
+        uptake.append(carbon * q.clip(lower=0))
+    q_uptake = pd.concat(uptake, axis=1).sum(axis=1, min_count=len(uptake))
+    interval_carbon = q_uptake * df[ITVC_INT] / H_PER_DAY / 1e12
+    for _, grp in df.groupby(["Clone", "Rep"], sort=False):
+        values = interval_carbon.loc[grp.index]
+        cumulative = values.fillna(0).cumsum()
+        # Event rows carry the previous total; missing biological intervals
+        # are visibly unknown rather than suggesting a measured zero uptake.
+        missing = grp[INTERVAL_DT].notna() & values.isna()
+        df.loc[grp.index, C_CUM] = cumulative.mask(missing.cummax())
     return df
 
 
@@ -754,7 +761,7 @@ def _ts_layout(ylabel, ylim=None, hovermode="closest"):
         "margin": {"t": 20, "r": 20, "b": 55, "l": 65},
         "xaxis": {
             "title":     "Culture time (h)",
-            "range":     list(X_RANGE),
+            "autorange": True,
             "showgrid":  True,
             "gridcolor": "#e5e5e5",
             "zeroline":  False,
@@ -777,8 +784,7 @@ def _scatter_data(df, clones, pal, fluor_set=None, show_postfeed=True):
     """Pre-feed as solid circles, post-feed as open circles; one chart per spec.
 
     show_postfeed=False suppresses all post-feed circles (batch mode).
-    Even when True, fluorescence columns are excluded because their post-feed
-    values are forward-filled from the preceding pre-feed row, not real measurements.
+    Fluorescence post-feed points are displayed only when actually measured.
     """
     out = {}
     pre  = df[~df[FEED_COL]]
@@ -800,6 +806,7 @@ def _scatter_data(df, clones, pal, fluor_set=None, show_postfeed=True):
                     traces.append({
                         "x":    _to_list(sub_pre["t_hr"]),
                         "y":    _to_list(sub_pre[col]),
+                        "customdata": sub_pre["Rep"].astype(str).tolist(),
                         "name": str(c),
                         "mode": "markers",
                         "type": "scatter",
@@ -809,21 +816,20 @@ def _scatter_data(df, clones, pal, fluor_set=None, show_postfeed=True):
                         "hovertemplate": (
                             f"<b>{c}</b><br>"
                             f"t: %{{x}} h<br>"
+                            "Rep: %{customdata}<br>"
                             f"{ylabel}: %{{y:.4g}}"
                             "<extra></extra>"
                         ),
                     })
 
-                # Post-feed: open circles.
-                # Skipped when: batch mode (post is empty), column is a fluorescence
-                # channel (forward-filled — not a real post-feed measurement), or the
-                # clone has no post-feed rows for this column.
-                if not post.empty and col not in FLUOR_COL_TO_LABEL:
+                # Show measured post-feed values as open circles.
+                if not post.empty:
                     sub_post = post[post["Clone"] == c].dropna(subset=[col])
                     if not sub_post.empty:
                         traces.append({
                             "x":    _to_list(sub_post["t_hr"]),
                             "y":    _to_list(sub_post[col]),
+                            "customdata": sub_post["Rep"].astype(str).tolist(),
                             "name": f"{c} (post-feed)",
                             "mode": "markers",
                             "type": "scatter",
@@ -838,6 +844,7 @@ def _scatter_data(df, clones, pal, fluor_set=None, show_postfeed=True):
                             "hovertemplate": (
                                 f"<b>{c} (post-feed)</b><br>"
                                 f"t: %{{x}} h<br>"
+                                "Rep: %{customdata}<br>"
                                 f"{ylabel}: %{{y:.4g}}"
                                 "<extra></extra>"
                             ),
@@ -855,8 +862,7 @@ def _lines_data(df, clones, pal, fluor_set=None, show_postfeed=True):
     """Mean ± SD line per clone (pre-feed only); post-feed rows overlaid as open-circle dots.
 
     show_postfeed=False suppresses all post-feed overlays (batch mode).
-    Even when True, fluorescence columns are excluded because their post-feed
-    values are forward-filled from the preceding pre-feed row, not real measurements.
+    Fluorescence post-feed points are displayed only when actually measured.
     """
     out = {}
     pre  = df[~df[FEED_COL]]
@@ -871,7 +877,7 @@ def _lines_data(df, clones, pal, fluor_set=None, show_postfeed=True):
             if FLUOR_COL_TO_LABEL[col] not in fluor_set:
                 continue
         s = (pre.groupby(["Clone","t_hr"])[col]
-             .agg(mean="mean", std="std").reset_index())
+             .agg(mean="mean", std="std", count="count").reset_index())
         traces = []
         for c in clones:
             sub = s[s["Clone"] == c].sort_values("t_hr")
@@ -879,6 +885,7 @@ def _lines_data(df, clones, pal, fluor_set=None, show_postfeed=True):
                 traces.append({
                     "x":    _to_list(sub["t_hr"]),
                     "y":    _to_list(sub["mean"]),
+                    "customdata": sub["count"].astype(int).tolist(),
                     "error_y": {
                         "type":      "data",
                         "array":     [_std0(v) for v in sub["std"].tolist()],
@@ -891,22 +898,19 @@ def _lines_data(df, clones, pal, fluor_set=None, show_postfeed=True):
                     "type":        "scatter",
                     "line":        {"color": pal[c], "width": 1.8},
                     "marker":      {"color": pal[c], "size": 6},
-                    "connectgaps": True,
+                    "connectgaps": False,
                     "legendgroup": str(c),
                     "showlegend":  True,
                     "hovertemplate": (
                         f"<b>{c}</b><br>"
                         f"t: %{{x}} h<br>"
-                        f"Mean: %{{y:.4g}}"
+                        f"Mean: %{{y:.4g}}<br>n: %{{customdata}}"
                         "<extra></extra>"
                     ),
                 })
 
-            # Post-feed: individual replicate dots (open circles), same clone color.
-            # Skipped when: batch mode (post is empty), column is a fluorescence
-            # channel (forward-filled — not a real post-feed measurement), or the
-            # clone has no post-feed rows for this column.
-            if not post.empty and col not in FLUOR_COL_TO_LABEL:
+            # Individual measured post-feed values, same clone color.
+            if not post.empty:
                 post_c = post[post["Clone"] == c].dropna(subset=[col])
                 if not post_c.empty:
                     traces.append({
@@ -1019,15 +1023,16 @@ def _bars_data(summary, clones, pal, fluor_set=None):
             "barmode": "group",
             "legend":  {"title": {"text": "Clone"}},
         }
-        # Subtle warning when some replicates lack this metric in the exp window
-        # (intervals with missing measurements produce NaN rates → mean(skipna=True)
-        # uses fewer intervals, which changes the result without alerting the user)
-        if summary[col].isna().any():
-            n_miss = int(summary[col].isna().sum())
+        # Count partial as well as completely missing coverage.
+        coverage_col = f"{col}_coverage_h"
+        incomplete = (summary[coverage_col] < summary["exp_window_h"]
+                      if coverage_col in summary else summary[col].isna())
+        if incomplete.any():
+            n_miss = int(incomplete.sum())
             n_tot  = len(summary)
             layout["margin"]["b"] = 72   # extra bottom room for the note
             layout["annotations"] = [{
-                "text":     f"⚠ {n_miss}/{n_tot} rep(s) missing measurements in exp. window",
+                "text":     f"⚠ {n_miss}/{n_tot} rep(s) with incomplete coverage in exp. window",
                 "xref":     "paper", "yref":     "paper",
                 "x": 0.0,  "y": -0.18,
                 "xanchor": "left", "yanchor": "top",
@@ -1045,7 +1050,7 @@ def _make_corr_data(df, xcol, ycol, xlabel, ylabel, clones, pal):
     """Scatter + regression line per clone × phase. Returns {traces, layout} or None."""
     if PHASE not in df.columns:
         return None
-    sub = df[[xcol, ycol, "Clone", PHASE]].dropna()
+    sub = df.loc[~df[FEED_COL], list(dict.fromkeys([xcol, ycol, "Clone", PHASE]))].dropna()
     if sub.empty:
         return None
 
@@ -1235,7 +1240,7 @@ def make_multi_axis_timeseries(clone, cols_json, ranges_json="[]"):
                     "size": 6,
                     "symbol": marker_symbols[clone_i % len(marker_symbols)],
                 },
-                "connectgaps": True,
+                "connectgaps": False,
                 "yaxis": axis_ids[i],
                 "hovertemplate": (
                     f"<b>{clone_name}</b><br>"
@@ -1266,7 +1271,7 @@ def make_multi_axis_timeseries(clone, cols_json, ranges_json="[]"):
         "margin": {"t": 28, "r": right_margin, "b": 115, "l": 90},
         "xaxis": {
             "title": "Culture time (h)",
-            "range": list(X_RANGE),
+            "autorange": True,
             "domain": x_domain,
             "showgrid": True,
             "gridcolor": "#e5e5e5",
@@ -1298,6 +1303,11 @@ def make_multi_axis_timeseries(clone, cols_json, ranges_json="[]"):
             "zeroline": False,
         }
         lo, hi = parsed_ranges[i] if i < len(parsed_ranges) else [None, None]
+        if any(v is not None and (not isinstance(v, (int, float)) or not math.isfinite(v))
+               for v in [lo, hi]):
+            raise ValueError("Los límites de los ejes deben ser números finitos.")
+        if lo is not None and hi is not None and lo >= hi:
+            raise ValueError("El mínimo del eje debe ser menor que el máximo.")
         if lo is not None or hi is not None:
             axis_cfg["range"] = [lo, hi]
 
@@ -1357,8 +1367,8 @@ def regenerate_plots(palette_json):
 
 
 def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
-                 skip_first_row=True, progress_cb=None, use_volume=True,
-                 fluor_channels=None):
+                 skip_first_row=None, progress_cb=None, use_volume=True,
+                 fluor_channels=None, volume_after_sampling=True):
     """
     Main function called from JavaScript via Pyodide.
 
@@ -1395,7 +1405,14 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
         fluor_set = {lbl.strip() for lbl in str(fluor_channels).split(",") if lbl.strip()}
 
     cb("Loading and cleaning data…", 5)
-    df = _load(csv_text, bool(skip_first_row))
+    _state.clear()
+    exp_phase_start, exp_phase_end = float(exp_phase_start), float(exp_phase_end)
+    if not (math.isfinite(exp_phase_start) and math.isfinite(exp_phase_end)
+            and 0 <= exp_phase_start < exp_phase_end):
+        raise ValueError("La ventana exponencial requiere 0 ≤ inicio < fin, en horas.")
+    df = _load(csv_text, skip_first_row)
+    warnings = list(df.attrs.get("warnings", []))
+    has_feed = bool(df[FEED_COL].any())
 
     requested_mode = "fedbatch" if bool(use_volume) else "batch"
     mode_warnings = []
@@ -1422,11 +1439,31 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
                 "Results were generated using batch-style concentration-based calculations."
             )
 
+    if use_volume and has_feed and VOL_COL in df and df[VOL_COL].isna().any():
+        raise ValueError("Fed-batch requiere Vol_mL en todas las filas para calcular balances de masa.")
+    if use_fedbatch_effective and VOL_COL in df and REMOVED_COL in df:
+        if df[REMOVED_COL].isna().any():
+            raise ValueError("Vol_Removed_mL: completa los volúmenes retirados (usa 0 si no hubo muestreo).")
+        if not volume_after_sampling and (df[REMOVED_COL] >= df[VOL_COL]).any():
+            raise ValueError("El volumen retirado debe ser menor que Vol_mL.")
+        warnings.append("Se corrige el retiro de muestras; Vol_mL se interpreta "
+                        + ("después" if volume_after_sampling else "antes") + " del muestreo.")
+    elif use_fedbatch_effective and has_feed:
+        warnings.append("Sin Vol_Removed_mL: los balances no corrigen pérdidas por muestreo.")
+    if has_feed and df["Glu_mM"].isna().any():
+        warnings.append("Glu_mM incompleto: qGlu y Y Glu/Gln solo se calculan con ambos extremos medidos; "
+                        "no se infiere glutamato post-feed sin la composición del alimento.")
+
     cb("Computing kinetics…", 20)
     df_kin  = _compute(df, float(exp_phase_start), float(exp_phase_end),
-                       use_volume=use_fedbatch_effective, fluor_set=fluor_set)
+                       use_volume=use_fedbatch_effective, fluor_set=fluor_set,
+                       volume_after_sampling=bool(volume_after_sampling))
     df_kin  = _add_carbon_metrics(df_kin)
     summary = _summarise(df_kin, fluor_set=fluor_set)
+    if not df_kin["in_exp_window"].any():
+        warnings.append("La ventana exponencial no contiene intervalos completos; ajusta inicio y fin.")
+    warnings.append("Resúmenes: media ponderada por duración de intervalos completos dentro de la ventana. "
+                    "Se exportan número de intervalos y horas cubiertas por parámetro.")
 
     clones = df_kin["Clone"].unique().tolist()
     pal    = _palette(clones)
@@ -1489,6 +1526,9 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
             "scenario":      scenario,
             "batch_postfeed_warning": batch_postfeed_warning,
             "n_postfeed_rows": n_postfeed_rows,
+            "warnings": warnings,
+            "input_format": df.attrs.get("input_format", {}),
+            "time_range_h": [float(df["t_hr"].min()), float(df["t_hr"].max())],
         },
         "avail_cols":    avail_cols,
         "processed_csv": df_kin.to_csv(index=False),
