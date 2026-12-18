@@ -85,6 +85,15 @@ The initial exponential window is 0–96 h; changing a bar window does not chang
 
 ## Methods
 
+The [complete calculation method](docs/calculos.md) documents units, sampling,
+mixed windows, screening limits and CSV audit columns. Phase rates now use the
+**SFH integral estimator**; phase yields are ratios of paired totals.
+
+Fed-batch normally uses **measured post-feed concentrations**, collected after
+mixing. Clonalyzer uses supplied values and does not reconstruct missing post-feed
+measurements. The calculated post-feed values in the SFH example are a
+dataset-specific exception whose assumptions must accompany that dataset.
+
 Clonalyzer 2 computes specific rates interval by interval between consecutive timepoints using a trapezoidal approximation. Two scenarios are supported depending on whether culture volume data are available.
 
 ### Specific growth rate
@@ -104,6 +113,10 @@ All intervals use the **Integral Viable Cell Density (IVCD)** as normalizer. No 
 $$\Delta IVCD = \frac{VCD_1 + VCD_2}{2} \cdot \Delta t \quad \left[\frac{\text{cells} \cdot \text{h}}{\text{mL}}\right]$$
 
 $$q_i = \frac{\Delta C_i}{\Delta IVCD} \quad \text{[pg or pmol / cell / day]}$$
+
+The displayed units require conversion factors: with concentrations in g/L,
+multiply ΔC/ΔIVCD by 24 × 10⁹ and divide by molecular weight for pmol/cell/day;
+for mmol/L or mg/L, multiply by 24 × 10⁶ for pmol or pg/cell/day, respectively.
 
 | Parameter | Numerator | Sign convention |
 |---|---|---|
@@ -143,6 +156,9 @@ $$M_i = C_i \times \frac{V}{1000} \quad \text{[g or mmol]}$$
 
 $$q_i = \frac{\Delta M_i}{\Delta ITVC} \quad \text{[pg or pmol / cell / day]}$$
 
+For amounts in g, multiply ΔM/ΔITVC by 24 × 10¹² and divide by molecular weight
+for pmol/cell/day; for mmol or mg, multiply by 24 × 10⁹ for pmol or pg/cell/day.
+
 | Parameter | Numerator | Sign convention |
 |---|---|---|
 | qGlc | $M_{Glc,1} - M_{Glc,2}$ | + consumed, reported as pmol/cell/day |
@@ -156,6 +172,34 @@ Metabolic yields use mass changes in the same way:
 $$Y_{Lac/Glc} = \frac{M_{Lac,2} - M_{Lac,1}}{M_{Glc,1} - M_{Glc,2}} \quad Y_{Glu/Gln} = \frac{M_{Glu,2} - M_{Glu,1}}{M_{Gln,1} - M_{Gln,2}}$$
 
 **Feed events are always excluded:** intervals ending at `is_post_feed = TRUE` are skipped entirely. The apparent concentration change at those points reflects medium addition, not cellular metabolism.
+
+### Phase rates, yields and small denominators
+
+Each independent culture contributes one estimate from complete intervals within
+the chosen exponential or stationary window:
+
+$$q_{\mathrm{phase}} = K\frac{\sum_i \Delta A_i}{\sum_i E_i}$$
+
+Each metabolite uses only intervals with its balance measured and a positive cell
+integral. Batch uses concentration changes and E = 1000 × IVCD (cells·h/L).
+Fed-batch uses amounts and ITVC (cells·h), including its initial concentration
+period converted with the interval mean volume. K includes the unit conversions
+above. This replaces the former duration-weighted mean of interval q values.
+μ and fluorescence derivatives retain duration weighting.
+
+Phase yields divide **paired product and substrate totals**, including signed
+changes; they never average interval yields. Lac/Glc remains g/g and Glu/Gln
+remains mol/mol. Configurable minimum consumptions start at **0.1 g/L glucose**
+and **0.05 mM glutamine** per interval equivalent, following SFH. Net consumption
+must strictly exceed the accumulated limit: minimum × number of paired intervals
+× mean phase volume in L for fed-batch (volume factor 1 for Batch). These are
+screening defaults, not instrument precision specifications. They do not filter q.
+
+Set the limits before analysis in **Rendimientos: consumo mínimo**. Window changes
+recalculate balances, bars, the heatmap and enabled tests. Exports include balances,
+cell integrals, paired yield totals, thresholds and coverage. Reanalyze older data
+to update previous phase values and p-values. See [the method](docs/calculos.md)
+for the exact handling of missing data, cell yields and mixed windows.
 
 ---
 
@@ -250,7 +294,7 @@ See the [change log](CHANGELOG.md) for the consolidated history, validation and 
 - Time-series axes scale to the full experiment, including times beyond 270 h. Missing mean values break lines instead of drawing through gaps. Hover labels show replicate IDs or the number of measured replicates.
 - Each standard chart has a **Customize chart** panel for title, axis labels, limits, linear/log scales, marker size, line width and SD bars. Edits survive clone color changes and are used by ZIP/PDF exports.
 - Sampling corrections exclude withdrawn material from biological mass changes. With volumes recorded **after** withdrawal (the default), the interval starts at the recorded start volume and ends at `Vol_mL + Vol_Removed_mL`. With volumes recorded **before** withdrawal, the start is `Vol_mL − Vol_Removed_mL` and the end is the recorded end volume. Select the convention matching your records.
-- Exponential summaries use duration-weighted interval values per replicate, including μ, and exclude feed jumps and intervals crossing the window boundary. This changes results relative to the previous unweighted summary. Yields remain means of interval yields, not ratios over the entire phase. CSV exports include interval counts and coverage hours for each parameter.
+- Phase summaries use integral balances for q and ratios of paired totals for yields, separately per culture. μ and cytometry derivatives remain duration weighted. Configurable glucose/glutamine consumption limits prevent unstable yield denominators. CSV exports include balances, integrals, thresholds, interval counts and coverage hours for each parameter. See [the calculation method](docs/calculos.md).
 - Measurements are never forward-filled. Missing protein does not block growth/metabolic analysis. Glutamate after feeding is not reconstructed without feed composition, so qGlu coverage can be limited. Results show these limitations.
 - Carbon metrics cover the glucose, glutamine and lactate measured in the dataset. If an included component is missing, the interval carbon is unknown. Cumulative carbon stays unknown after an unknown biological interval. These metrics do not represent every carbon source in the medium.
 - The ZIP includes calculation notes and chart settings as JSON alongside CSVs and figures.
@@ -267,7 +311,8 @@ node --check app.js
 ```
 
 The tests check unit conversions, sampling without metabolism, feed dilution exclusion,
-unequal interval durations, incomplete windows, missing measurements, CSV validation,
+integral balance closure with changing density, mixed concentration/amount windows,
+paired yield totals, configurable screening limits, unequal interval durations, incomplete windows, missing measurements, CSV validation,
 shared comparison settings, numeric positions for significance marks, cytometry selection
 and automatic/manual feeding onset.
 The five function-based tests in `tests/test_clonalyzer.py` additionally require pytest;

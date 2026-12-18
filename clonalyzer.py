@@ -45,9 +45,24 @@ REMOVED_COL = "Vol_Removed_mL"
 INTERVAL_START = "interval_start_hr"
 INTERVAL_DT = "interval_duration_h"
 
-# Vol_mL is OPTIONAL — its presence/absence determines the calculation scenario:
-#   present  → variable-volume: mass balances with ITVC normalization
-#   absent   → constant-volume: concentration-based with IVCD normalization
+# Audit quantities share one basis throughout a culture: amounts + total
+# cell-hours in fed-batch (including its initial batch period), concentrations
+# + cell-density-hours in batch. Never sum IVCD and ITVC in the same window.
+BALANCE_BASIS = "phase_balance_basis"
+CELL_EXPOSURE = "phase_cell_integral"
+THRESHOLD_VOLUME = "phase_threshold_volume_L"
+D_GLC = "delta_Glc_balance"
+D_LAC = "delta_Lac_balance"
+D_GLN = "delta_Gln_balance"
+D_GLU = "delta_Glu_balance"
+D_PRODUCT = "delta_product_balance"
+D_CELLS = "delta_viable_cells_balance"
+D_CARBON = "delta_carbon_balance_pmol"
+DEFAULT_MIN_GLC = 0.1   # g/L; configurable screening limit, not instrument precision
+DEFAULT_MIN_GLN = 0.05  # mmol/L; same convention as the SFH analysis
+
+# Vol_mL is optional in Batch. Effective Fed-batch additionally requires the
+# selected mode and actual post-feed markers; its phase summaries use ITVC.
 VOL_COL = "Vol_mL"
 
 # is_post_feed is optional; defaults to False when absent (batch/constant-volume datasets)
@@ -60,8 +75,8 @@ OPTIONAL_COLS = [
 
 PROCESS_COLS = ["OsM", "pH", "O2", "CO2"]
 
-SCENARIO_VAR   = "variable_volume"   # Vol_mL present
-SCENARIO_CONST = "constant_volume"   # Vol_mL absent
+SCENARIO_VAR   = "variable_volume"   # effective fed-batch
+SCENARIO_CONST = "constant_volume"   # concentration-based batch
 
 PHASE_EXP  = "Exponential"
 PHASE_STAT = "Stationary"
@@ -424,7 +439,8 @@ def _load(csv_text: str, skip_first_row=None, fluor_set=None) -> pd.DataFrame:
 
 def _compute(df: pd.DataFrame, exp_start: float, exp_end: float,
              use_volume: bool = True, fluor_set=None,
-             volume_after_sampling: bool = True, feed_start_hr=None) -> pd.DataFrame:
+             volume_after_sampling: bool = True, feed_start_hr=None,
+             min_delta_glucose=DEFAULT_MIN_GLC, min_delta_glutamine=DEFAULT_MIN_GLN) -> pd.DataFrame:
     """
     Compute kinetic and metabolic parameters for every consecutive interval
     within each Clone × Rep group.
@@ -459,6 +475,7 @@ def _compute(df: pd.DataFrame, exp_start: float, exp_end: float,
     Using TC for μ produces spurious negative values when volume drops.
     """
     df = df.copy()
+    min_delta_glucose, min_delta_glutamine = _yield_limits(min_delta_glucose, min_delta_glutamine)
 
     # ── Scenario detection ────────────────────────────────────────────────────
     # has_vol_global: fed-batch mode requested AND Vol_mL is present.
@@ -473,13 +490,16 @@ def _compute(df: pd.DataFrame, exp_start: float, exp_end: float,
 
     out_cols = [INTERVAL_START, INTERVAL_DT, MU, QGLC, QLAC, QGLC_PMOL, QLAC_PMOL, QP,
                 QGLN_H, QGLN_D, QGLU_H, QGLU_D,
-                Y_LG, Y_GQ, Y_XG, Y_XE, IVCD_INT, IVCD_CUM]
+                Y_LG, Y_GQ, Y_XG, Y_XE, IVCD_INT, IVCD_CUM,
+                CELL_EXPOSURE, THRESHOLD_VOLUME, D_GLC, D_LAC, D_GLN,
+                D_GLU, D_PRODUCT, D_CELLS]
     if has_vol_global:
         out_cols += [ITVC_INT, ITVC_CUM]
     out_cols += [rc for _, rc, _ in active_fluor]
     for col in out_cols:
         df[col] = np.nan
     df["calculation_basis"] = "no_interval"
+    df[BALANCE_BASIS] = "amount" if has_vol_global else "concentration"
 
     for (clone, _rep), grp in df.groupby(["Clone","Rep"], sort=False):
         idx = grp.index.tolist()
@@ -690,12 +710,28 @@ def _compute(df: pd.DataFrame, exp_start: float, exp_end: float,
             df.at[ic, QGLU_H]    = qguh
             df.at[ic, QGLU_D]    = qguh * H_PER_DAY
 
+            # Preserve the SFH phase balance independently of interval units.
+            # In the initial batch period of fed-batch, ΔC × mean(V) converts
+            # the concentration estimate to an equivalent amount; it does not
+            # attribute the withdrawn sample to metabolism.
+            volume_l = (vol1 + vol2) / 2000 if has_vol_global else 1.0
+            amount_factor = volume_l if has_vol_global and not use_mass_balance else 1.0
+            for column, value in [(D_GLC, glc_consumed), (D_LAC, lac_produced),
+                                  (D_GLN, gln_consumed), (D_GLU, glu_produced),
+                                  (D_PRODUCT, M_rP2 - M_rP1 if use_mass_balance else drP),
+                                  (D_CELLS, delta_cells)]:
+                df.at[ic, column] = value * amount_factor
+            df.at[ic, CELL_EXPOSURE] = delta_ITVC if has_vol_global else delta_IVCD * 1000
+            df.at[ic, THRESHOLD_VOLUME] = volume_l
+
             # ── Yields (both scenarios) ───────────────────────────────────────
-            if glc_consumed > 0:
+            glc_limit = min_delta_glucose * (volume_l if use_mass_balance else 1.0)
+            gln_limit = min_delta_glutamine * (volume_l if use_mass_balance else 1.0)
+            if glc_consumed > glc_limit:
                 df.at[ic, Y_LG] = lac_produced / glc_consumed
-            if gln_consumed > 0:
+            if gln_consumed > gln_limit:
                 df.at[ic, Y_GQ] = glu_produced / gln_consumed
-            if glc_consumed_mmol > 0:
+            if glc_consumed > glc_limit:
                 df.at[ic, Y_XG] = delta_cells / glc_consumed_mmol
             if glu_produced_mmol > 0:
                 df.at[ic, Y_XE] = delta_cells / glu_produced_mmol
@@ -708,7 +744,16 @@ def _compute(df: pd.DataFrame, exp_start: float, exp_end: float,
     df.attrs["exp_window_h"] = exp_end - exp_start
     df.attrs["exp_window_start"] = exp_start
     df.attrs["exp_window_end"] = exp_end
+    df.attrs["yield_limits"] = {"min_delta_glucose_g_L": min_delta_glucose,
+                                "min_delta_glutamine_mM": min_delta_glutamine}
     return df
+
+
+def _yield_limits(glucose, glutamine):
+    limits = tuple(float(v) for v in (glucose, glutamine))
+    if any(not math.isfinite(v) or v < 0 for v in limits):
+        raise ValueError("Los umbrales de consumo para rendimientos deben ser finitos y ≥ 0.")
+    return limits
 
 
 def _summary_rate_map(df, fluor_set=None):
@@ -721,10 +766,12 @@ def _summary_rate_map(df, fluor_set=None):
 
 
 def _summarise_window(df, start, end, fluor_set=None):
-    """One duration-weighted estimate per independent culture and parameter.
+    """One integral estimate per culture; yields are ratios of paired totals.
 
     Only complete biological intervals are included. A phase name labels the
     selected window; it does not change which observations fall inside it.
+    μ and fluorescence derivatives retain duration weighting. Each other rate
+    uses only its measured balance and the corresponding cell exposure.
     """
     if not (math.isfinite(start) and math.isfinite(end) and 0 <= start < end):
         raise ValueError("La ventana requiere 0 ≤ inicio < fin, en horas.")
@@ -732,16 +779,58 @@ def _summarise_window(df, start, end, fluor_set=None):
                   & (df[INTERVAL_DT] > 0) & ~df[FEED_COL]]
     groups = dict(tuple(selected.groupby(["Clone", "Rep"], sort=False)))
     rate_map = _summary_rate_map(df, fluor_set)
+    rate_balances = {QGLC_PMOL: (D_GLC, PG_PER_G / MW_GLC),
+                     QLAC_PMOL: (D_LAC, PG_PER_G / MW_LAC),
+                     QP: (D_PRODUCT, PG_PER_MG), QGLN_D: (D_GLN, MMOL_TO_PMOL),
+                     QGLU_D: (D_GLU, MMOL_TO_PMOL), QC_SPEC: (D_CARBON, 1.0)}
+    limits = df.attrs.get("yield_limits", {})
+    min_glc = limits.get("min_delta_glucose_g_L", DEFAULT_MIN_GLC)
+    min_gln = limits.get("min_delta_glutamine_mM", DEFAULT_MIN_GLN)
+    yield_balances = {Y_LG: (D_LAC, D_GLC, min_glc, 1.0),
+                      Y_GQ: (D_GLU, D_GLN, min_gln, 1.0),
+                      Y_XG: (D_CELLS, D_GLC, min_glc, MW_GLC / 1000),
+                      Y_XE: (D_CELLS, D_GLU, 0.0, 1.0)}
 
     records = []
-    for (clone, rep), _ in df.groupby(["Clone","Rep"], sort=False):
+    for (clone, rep), culture in df.groupby(["Clone","Rep"], sort=False):
         grp = groups.get((clone, rep), selected.iloc[:0])
-        row = {"Clone": clone, "Rep": rep, "window_start_hr": start, "window_end_hr": end}
+        basis = culture[BALANCE_BASIS].iloc[0]
+        row = {"Clone": clone, "Rep": rep, "window_start_hr": start, "window_end_hr": end,
+               BALANCE_BASIS: basis,
+               "phase_cell_integral_units": "cells*h" if basis == "amount" else "cells*h/L"}
         for col, _ in rate_map:
             if col in grp.columns:
-                valid = np.isfinite(grp[col])
-                row[col] = (np.average(grp.loc[valid, col], weights=grp.loc[valid, INTERVAL_DT])
-                            if valid.any() else np.nan)
+                row[col] = np.nan
+                exposure_valid = np.isfinite(grp[CELL_EXPOSURE]) & (grp[CELL_EXPOSURE] > 0)
+                if col in rate_balances:
+                    delta, scale = rate_balances[col]
+                    valid = exposure_valid & np.isfinite(grp[delta]) & np.isfinite(grp[col])
+                    total = float(grp.loc[valid, delta].sum()) if valid.any() else np.nan
+                    integral = float(grp.loc[valid, CELL_EXPOSURE].sum()) if valid.any() else np.nan
+                    row[col] = total / integral * scale * H_PER_DAY if valid.any() else np.nan
+                    row[f"{col}_balance_total"] = total
+                    row[f"{col}_cell_integral"] = integral
+                    row[f"{col}_estimator"] = "integral_ratio"
+                elif col in yield_balances:
+                    numerator, denominator, minimum, scale = yield_balances[col]
+                    valid = exposure_valid & np.isfinite(grp[numerator]) & np.isfinite(grp[denominator])
+                    num = float(grp.loc[valid, numerator].sum()) if valid.any() else np.nan
+                    den = float(grp.loc[valid, denominator].sum()) if valid.any() else np.nan
+                    # SFH convention: minimum × phase mean volume × number
+                    # of paired intervals. This is a conservative screening
+                    # rule, not an instrument uncertainty propagation model.
+                    mean_volume = grp.loc[exposure_valid, THRESHOLD_VOLUME].mean()
+                    threshold = minimum * mean_volume * int(valid.sum()) if valid.any() else np.nan
+                    row[col] = num / den * scale if den > threshold else np.nan
+                    row[f"{col}_numerator_total"] = num
+                    row[f"{col}_denominator_total"] = den
+                    row[f"{col}_denominator_threshold"] = threshold
+                    row[f"{col}_estimator"] = "ratio_of_totals"
+                else:
+                    valid = np.isfinite(grp[col])
+                    row[col] = (np.average(grp.loc[valid, col], weights=grp.loc[valid, INTERVAL_DT])
+                                if valid.any() else np.nan)
+                    row[f"{col}_estimator"] = "duration_weighted"
                 row[f"{col}_n_intervals"] = int(valid.sum())
                 row[f"{col}_coverage_h"] = float(grp.loc[valid, INTERVAL_DT].sum())
         records.append(row)
@@ -751,7 +840,8 @@ def _summarise_window(df, start, end, fluor_set=None):
 def _legacy_summary(summary, df, fluor_set=None):
     rename = {}
     for col, key in _summary_rate_map(df, fluor_set):
-        for suffix in ["", "_n_intervals", "_coverage_h"]:
+        for suffix in ["", "_n_intervals", "_coverage_h", "_balance_total", "_cell_integral",
+                       "_numerator_total", "_denominator_total", "_denominator_threshold", "_estimator"]:
             rename[col + suffix] = key + suffix
     result = summary.rename(columns=rename).copy()
     result["exp_window_h"] = result["window_end_hr"] - result["window_start_hr"]
@@ -777,6 +867,7 @@ def _add_carbon_metrics(df: pd.DataFrame) -> pd.DataFrame:
                ("Lac_g_L", QLAC_PMOL, C_LAC, MW_LAC)]
     sources = [s for s in sources if df[s[0]].notna().any()]
     df[QC_SPEC] = np.nan
+    df[D_CARBON] = np.nan
     df[C_CUM] = np.nan
     df[C_TOTAL] = np.nan
     if not sources:
@@ -786,6 +877,15 @@ def _add_carbon_metrics(df: pd.DataFrame) -> pd.DataFrame:
         q = df[rate]
         components.append(carbon * ((-q).clip(lower=0) if rate == QLAC_PMOL else q))
     df[QC_SPEC] = pd.concat(components, axis=1).sum(axis=1, min_count=len(components))
+    balance_columns = {QGLC_PMOL: (D_GLC, PG_PER_G / MW_GLC),
+                       QGLN_D: (D_GLN, MMOL_TO_PMOL),
+                       QLAC_PMOL: (D_LAC, PG_PER_G / MW_LAC)}
+    balance_components = []
+    for _, rate, carbon, _ in sources:
+        delta, scale = balance_columns[rate]
+        amount = df[delta] * scale
+        balance_components.append(carbon * ((-amount).clip(lower=0) if rate == QLAC_PMOL else amount))
+    df[D_CARBON] = pd.concat(balance_components, axis=1).sum(axis=1, min_count=len(sources))
     if VOL_COL not in df:
         return df
     amounts = [carbon * df[col] * df[VOL_COL] / 1000.0 / mw
@@ -1607,14 +1707,21 @@ def make_window_view(start, end, phase="exp", stats_enabled=False, control=None,
         raise ValueError("Selecciona una clona control del archivo cargado.")
     config = {"start": start, "end": end, "phase": phase, "stats_enabled": bool(stats_enabled),
               "control": control, "alpha": alpha, "kind": kind, "test": "Welch two-sided",
-              "correction": "Holm", "family": "all displayed parameters and clones" if kind == "heatmap" else "clones within each parameter"}
+              "correction": "Holm", "family": "all displayed parameters and clones" if kind == "heatmap" else "clones within each parameter",
+              "phase_estimator": "integral_balance_SFH", "yield_estimator": "ratio_of_paired_totals",
+              "yield_limits": _state["df"].attrs.get("yield_limits", {})}
     summary = _summarise_window(_state["df"], start, end, _state.get("fluor_set"))
     metrics = [m for m in _window_metrics(_state["df"], _state.get("fluor_set"))
                if m[0] in summary and summary[m[0]].notna().any()]
     comparisons = (_control_comparisons(summary, metrics, _state["clones"], control, alpha, kind)
                    if stats_enabled else [])
-    notes = ["Un valor por cultivo independiente; media por duración de intervalos completos dentro de la ventana. "
-             "Las barras muestran media ± DE entre cultivos. No se interpolan límites ni se rellenan ausentes."]
+    notes = ["Un valor por cultivo independiente: q = balance total / integral celular de los mismos intervalos; "
+             "rendimientos = cociente de totales con ambos componentes medidos. μ y derivadas de citometría "
+             "se ponderan por horas. Las barras muestran media ± DE entre cultivos. "
+             "Solo intervalos completos; no se interpolan límites ni se rellenan ausentes.",
+             "Los rendimientos requieren consumo neto positivo superior al umbral configurado, acumulado "
+             "según número de intervalos y volumen medio de la ventana. El CSV conserva los totales, "
+             "umbrales y cobertura disponible incluso cuando el rendimiento no es calculable."]
     if not metrics:
         notes.append("No hay parámetros calculables con intervalos completos en esta ventana.")
     partial = sum(int(((summary[f"{metric}_coverage_h"] < end - start) & summary[metric].notna()).sum())
@@ -1747,17 +1854,18 @@ def regenerate_plots(palette_json):
 
 def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
                  skip_first_row=None, progress_cb=None, use_volume=True,
-                 fluor_channels=None, volume_after_sampling=True, feed_start_hr=None):
+                 fluor_channels=None, volume_after_sampling=True, feed_start_hr=None,
+                 min_delta_glucose=DEFAULT_MIN_GLC, min_delta_glutamine=DEFAULT_MIN_GLN):
     """
     Main function called from JavaScript via Pyodide.
 
     Parameters
     ----------
     use_volume : bool
-        When True (default) and Vol_mL is present in the CSV, use the
-        variable-volume (mass-balance) scenario. When False, force the
-        constant-volume (concentration-based) scenario regardless of
-        whether Vol_mL is in the CSV.
+        When True (default), request hybrid fed-batch. Vol_mL and post-feed
+        markers are required; missing prerequisites fall back to batch with
+        explicit warnings. When False, force concentration-based batch even
+        when Vol_mL is present. The browser starts in batch mode.
     fluor_channels : str or None
         Comma-separated list of fluorescence channel labels to include,
         e.g. "GFP,TMRM". None (default) means all channels with data are
@@ -1768,6 +1876,10 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
         the first post-feed measurement separately per culture. Volumes and feed
         markers are still required. Intervals crossing an unmeasured onset are
         excluded. This parameter does not set a growth-phase summary window.
+    min_delta_glucose, min_delta_glutamine : float
+        Nonnegative yield-denominator screening limits, in g/L and mmol/L.
+        Defaults 0.1 and 0.05 follow SFH; they are not instrument specifications.
+        Rates themselves are not filtered by these limits.
 
     Returns a dict with keys:
         info           – dataset metadata (includes 'scenario', 'active_fluor')
@@ -1852,7 +1964,8 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
     cb("Computing kinetics…", 20)
     df_kin  = _compute(df, float(exp_phase_start), float(exp_phase_end),
                        use_volume=use_fedbatch_effective, fluor_set=fluor_set,
-                       volume_after_sampling=bool(volume_after_sampling), feed_start_hr=feed_start_hr)
+                       volume_after_sampling=bool(volume_after_sampling), feed_start_hr=feed_start_hr,
+                       min_delta_glucose=min_delta_glucose, min_delta_glutamine=min_delta_glutamine)
     if use_fedbatch_effective:
         warnings.append(f"Inicio de alimentación manual: {feed_start_hr:g} h (todos los cultivos)."
                         if feed_start_hr is not None else
@@ -1866,8 +1979,13 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
     summary = _summarise(df_kin, fluor_set=fluor_set)
     if not df_kin["in_exp_window"].any():
         warnings.append("La ventana exponencial no contiene intervalos completos; ajusta inicio y fin.")
-    warnings.append("Resúmenes: media ponderada por duración de intervalos completos dentro de la ventana. "
-                    "Se exportan número de intervalos y horas cubiertas por parámetro.")
+    warnings.append("Resúmenes integrales SFH: q = suma de balances / integral celular correspondiente; "
+                    "rendimientos = cociente de totales pareados. μ y derivadas de citometría mantienen "
+                    "ponderación temporal. El CSV incluye totales, integrales, umbrales y cobertura.")
+    limits = df_kin.attrs["yield_limits"]
+    warnings.append(f"Umbrales de consumo para rendimientos: glucosa > {limits['min_delta_glucose_g_L']:g} g/L "
+                    f"y glutamina > {limits['min_delta_glutamine_mM']:g} mM por intervalo equivalente. "
+                    "Son filtros configurables; no especificaciones de resolución del analizador. No filtran q.")
 
     clones = df_kin["Clone"].unique().tolist()
     pal    = _palette(clones)
@@ -1934,6 +2052,8 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
             "cytometry_requested": bool(enabled_fluor),
             "feed_start_source": "manual" if feed_start_hr is not None else "csv" if use_fedbatch_effective else "not_applicable",
             "feed_start_hr": feed_start_hr,
+            "phase_estimator": "integral_balance_SFH",
+            "yield_limits": limits,
             "requested_mode": requested_mode,
             "effective_mode": "fedbatch" if use_fedbatch_effective else "batch",
             "mode_warnings": mode_warnings,

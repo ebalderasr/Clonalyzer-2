@@ -50,11 +50,17 @@ se señalan como pendientes y mantienen sus resultados anteriores hasta corregir
 
 ## Unidad de análisis y prueba
 
-Cada cultivo independiente (`Clone × Rep`) aporta un valor por parámetro:
-la media de sus tasas de intervalo ponderada por la duración. Las barras
-muestran la media y la desviación estándar muestral entre esos cultivos.
+Cada cultivo independiente (`Clone × Rep`) aporta un valor por parámetro.
+Para las tasas q se divide el balance total de consumo/producción entre la
+integral celular de los mismos intervalos. Los rendimientos son cocientes de
+totales con ambos componentes medidos, sujetos a consumo neto positivo superior
+al umbral configurado. μ y las derivadas de citometría conservan el peso por
+duración. Las barras muestran la media y la desviación estándar muestral entre cultivos.
+El [método de cálculo](calculos.md) detalla la base común para ventanas mixtas,
+las unidades, los mínimos iniciales de glucosa/glutamina y las columnas de auditoría.
 Los tiempos de muestreo no se cuentan como réplicas independientes.
 Las horas de cobertura y el número de intervalos se exportan por cultivo y parámetro.
+En rendimientos, indican pares medidos aunque su consumo no supere el umbral.
 Si faltan mediciones, dos cultivos pueden aportar coberturas diferentes de la
 misma ventana; esa limitación aparece en las notas y debe considerarse al interpretar.
 
@@ -119,6 +125,7 @@ El ZIP conserva las figuras de ambas fases y el heatmap, junto con:
 - Tablas de pruebas con p original y ajustado.
 - Z, medias, tamaños de grupo y significancia por celda.
 - Ventanas, controles, α, método y notas en JSON.
+- Balances e integrales de cada tasa; totales pareados y umbrales de cada rendimiento.
 
 Las nuevas figuras también aparecen en el selector del informe PDF.
 Cambiar de paleta conserva las ventanas, el control compartido y las pruebas activadas.

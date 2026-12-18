@@ -389,6 +389,14 @@ async function handleFile(file) {
         if (feedStart !== null && (!Number.isFinite(feedStart) || feedStart < 0)) {
             throw new Error("El inicio de alimentación debe ser una hora finita ≥ 0.");
         }
+        const yieldLimits = ["min-delta-glucose", "min-delta-glutamine"].map(id => {
+            const raw = document.getElementById(id).value.trim();
+            const value = Number(raw);
+            if (!raw || !Number.isFinite(value) || value < 0) {
+                throw new Error("Los umbrales de consumo para rendimientos deben ser números finitos ≥ 0.");
+            }
+            return value;
+        });
 
         // Build comma-separated list of enabled fluorescence channels
         const fluorParts = [];
@@ -408,9 +416,11 @@ async function handleFile(file) {
         pyodide.globals.set("_volume_after_sampling", document.getElementById("volume-basis").value === "after");
         pyodide.globals.set("_use_volume",      useVolume);
         pyodide.globals.set("_fluor_channels",  fluorChannels);
+        pyodide.globals.set("_min_delta_glucose", yieldLimits[0]);
+        pyodide.globals.set("_min_delta_glutamine", yieldLimits[1]);
 
         const pyResult = await pyodide.runPythonAsync(
-            `run_analysis(_csv_text, progress_cb=_progress_cb, use_volume=_use_volume, fluor_channels=_fluor_channels, volume_after_sampling=_volume_after_sampling, feed_start_hr=_feed_start_hr)`
+            `run_analysis(_csv_text, progress_cb=_progress_cb, use_volume=_use_volume, fluor_channels=_fluor_channels, volume_after_sampling=_volume_after_sampling, feed_start_hr=_feed_start_hr, min_delta_glucose=_min_delta_glucose, min_delta_glutamine=_min_delta_glutamine)`
         );
 
         results = deepConvert(pyResult);

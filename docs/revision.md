@@ -19,7 +19,8 @@ fuentes alternativas y conserva errores visibles con opción de reintentar.
 | Alimentaciones | El orden de las parejas al mismo tiempo dependía del archivo | Ordena pre antes de post y excluye intervalos que terminan en alimentación |
 | Muestreo | La reducción de masa por retiro podía parecer consumo | Usa `Vol_Removed_mL` y la convención de registro de volumen seleccionada |
 | Resumen de μ | Comparar extremos podía incluir dilución por alimento | Promedia tasas biológicas por duración y excluye saltos de alimentación |
-| Otros resúmenes | Intervalos de 72 y 24 h tenían el mismo peso | Media ponderada por duración, con número de intervalos y horas de cobertura |
+| Tasas de fase | La media por horas no reconstruía el balance de toda la fase | Suma de balances dividida entre la integral celular correspondiente, con base común en ventanas mixtas |
+| Rendimientos de fase | Se promediaban cocientes de intervalos y denominadores pequeños daban valores extremos | Cociente de totales pareados y mínimos de consumo configurables; se exportan totales y umbrales |
 | Ventana exponencial | Podía incluir un intervalo que empezaba fuera | Solo incluye intervalos completos; mantiene filas de réplicas sin cobertura |
 | Citometría | Propagaba mediciones anteriores a tiempos sin medición | Mantiene ausentes; deriva tasas solo con ambos extremos medidos |
 | Carbono | Algunas ausencias se convertían en cero y el acumulado usaba otro balance | Reutiliza tasas/integrales corregidas y mantiene desconocidos los balances incompletos |
@@ -27,7 +28,12 @@ fuentes alternativas y conserva errores visibles con opción de reintentar.
 | Personalización | Colores y herramienta multieje | Añade títulos, etiquetas, límites, escalas logarítmicas, tamaños y barras SD por gráfica estándar |
 | Exportación | No conservaba notas ni ajustes explícitos | Figuras con ajustes aplicados y JSON de notas/configuración en ZIP |
 
-## Cómo interpretar este experimento
+## Uso habitual y ejemplo SFH
+
+El flujo habitual utiliza **mediciones post-feed** tomadas tras mezclar el cultivo.
+El programa usa los valores proporcionados y no estima concentraciones por dilución.
+Los valores post-feed calculados en SFH son una excepción del ejemplo, sujetos a
+sus supuestos; no definen el modelo de entrada de Clonalyzer.
 
 - Seleccionar **Fed-batch** y la convención correcta de `Vol_mL` antes de analizar.
   La opción predeterminada interpreta el volumen después del retiro de muestra;
@@ -37,10 +43,11 @@ fuentes alternativas y conserva errores visibles con opción de reintentar.
   Copiar la concentración previa ignoraría la dilución y posibles aportes del alimento.
   Hace falta composición de alimento y un balance explícito para reconstruirla.
 - El archivo incluye tiempos superiores a 270 h; el rango fijo ocultaba mediciones.
-- Las medias ponderadas por tiempo son promedios de las tasas o rendimientos
-  de los intervalos observados. No equivalen a una regresión de fase ni a dividir
-  el consumo total entre la integral celular total. La cobertura exportada permite
-  evaluar qué datos respaldan cada valor.
+- Las tasas q de fase ahora usan el balance integral de SFH. μ y derivadas de
+  citometría siguen ponderadas por tiempo; los rendimientos son cocientes de
+  totales pareados. La cobertura exportada permite evaluar qué datos respaldan
+  cada valor. Los mínimos de consumo son filtros ajustables, no especificaciones
+  universales del analizador. Consulta el [método completo](calculos.md).
 
 ## Trabajo posterior que requiere definir el modelo experimental
 
@@ -65,8 +72,7 @@ de resultados conocidos. El CSV experimental no se incorpora al repositorio.
 Las pruebas de navegador se ejecutan por separado con el archivo local,
 incluyendo bloqueo de CDN de Plotly y generación de imágenes/ZIP.
 
-Verificación realizada: 13 pruebas de Python aprobadas, sintaxis de JavaScript
-correcta y flujo completo en Chromium con 258 filas, cuatro clones, tres
-réplicas por clon y tiempos de 0 a 312 h. Se comprobó la personalización,
-su conservación al cambiar colores, la exportación PNG, un ZIP de 69 entradas
-y el mensaje con reintento cuando todas las fuentes de Plotly están bloqueadas.
+La validación incluye pruebas numéricas de cierre de balance, cambios de
+densidad, ventanas mixtas, pares incompletos y consumos pequeños, junto con las
+pruebas de carga, comparación y exportación. El [registro de cambios](../CHANGELOG.md)
+conserva el detalle de las comprobaciones realizadas.

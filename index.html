@@ -25,7 +25,7 @@
   <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
-  <link rel="stylesheet" href="style.css?v=20261218-5" />
+  <link rel="stylesheet" href="style.css?v=20261218-6" />
 </head>
 
 <body>
@@ -329,7 +329,25 @@
         </select>
         <p class="small text-muted mt-2">Used in fed-batch with Vol_Removed_mL (mL removed at that row).
           This corrects sampling losses in mass balances.</p>
+        <p class="small text-muted">Usa mediciones post-feed tomadas tras mezclar el cultivo.
+          El programa no calcula concentraciones post-feed a partir de la dilución.</p>
       </div>
+
+      <details id="yield-options" class="settings-group">
+        <summary class="settings-group-title">Rendimientos: consumo mínimo</summary>
+        <p class="settings-group-context mt-3">Filtros para evitar cocientes con consumo cercano a cero.
+          Ajusta los valores según tu método analítico. No filtran las tasas q.</p>
+        <label for="min-delta-glucose" class="small">Glucosa (g/L por intervalo)</label>
+        <input id="min-delta-glucose" type="number" class="form-control form-control-sm"
+               min="0" step="any" value="0.1" required />
+        <label for="min-delta-glutamine" class="small mt-2">Glutamina (mM por intervalo)</label>
+        <input id="min-delta-glutamine" type="number" class="form-control form-control-sm"
+               min="0" step="any" value="0.05" required />
+        <p class="small text-muted mt-2">Valores iniciales de SFH; no representan la precisión de un
+          instrumento. En cada ventana se acumula el umbral por número de intervalos y volumen medio.
+          Solo se publica el rendimiento si el consumo neto supera ese umbral.
+          <a href="docs/calculos.md" target="_blank" rel="noopener">Método y unidades</a>.</p>
+      </details>
 
       <!-- Optional flow cytometry: collapsed and disabled by default -->
       <details id="cytometry-options" class="settings-group cytometry-options">
@@ -932,7 +950,9 @@
             \qquad
             Y_{Glu/Gln} = \frac{Glu_2 - Glu_1}{Gln_1 - Gln_2} \quad [\text{mol/mol}]$$
           </div>
-          <p>Computed only when the denominator (substrate consumed) is positive.</p>
+          <p>Computed only when net substrate consumption exceeds the configurable screening limit:
+            initially 0.1 g/L for glucose and 0.05 mM for glutamine per interval.
+            These are SFH defaults, not instrument precision specifications. Rates q remain available.</p>
 
           <h6>4.3 Mass-balance calculations — fed-batch phase of Lote alimentado</h6>
           <p>
@@ -986,6 +1006,12 @@
             \qquad
             Y_{Glu/Gln} = \frac{M_{Glu,2} - M_{Glu,1}}{M_{Gln,1} - M_{Gln,2}} \quad [\text{mol/mol}]$$
           </div>
+          <p>The same limits are converted to amounts using the mean biological volume in liters.
+            Negative net consumption never qualifies. Glucose-based cell yields use the glucose limit;
+            cells/Glu still requires positive net glutamate production and has no analytical limit.</p>
+          <p>Post-feed concentrations should be measured after mixing. Clonalyzer uses supplied values
+            and never reconstructs missing post-feed measurements. Estimated post-feed values in the
+            SFH example are a dataset-specific exception and must be interpreted with their assumptions.</p>
 
           <h6>4.4 Fluorescence rates (optional)</h6>
           <div class="eq-block">
@@ -1007,12 +1033,24 @@
             Initial row labels use the default 0–96 h window. Summary windows are
             changed in the exponential and stationary bar tabs after analysis.
             The feeding onset is configured separately and determines the balance method.
-            The exponential-phase summary statistics (bar-chart tab) are computed as the
-            duration-weighted mean of complete biological intervals inside the window,
-            separately per replicate. Growth summaries use interval μ and exclude feed
-            dilution jumps. Bars show mean ± sample SD across replicates. Exported
-            summaries include interval counts and covered hours for every metric.
+            Each culture contributes one integral estimate from complete biological intervals:
+            sum of consumed/produced quantities divided by the cell integral over those same intervals.
+            Batch uses concentration changes and IVCD; fed-batch uses amounts and ITVC throughout
+            the summary, converting initial concentration-based intervals with their mean volume.
+            μ and fluorescence derivatives retain duration weighting and exclude feed dilution jumps.
+            Bars show mean ± sample SD across independent cultures; the heatmap and optional tests use
+            these recalculated culture values.
           </p>
+          <div class="eq-block">$$q_{\mathrm{phase}} = K\,\frac{\sum_i \Delta A_i}{\sum_i E_i}
+            \qquad Y_{\mathrm{phase}} = \frac{\sum_{i\in P}\Delta A_{\mathrm{product},i}}
+            {\sum_{i\in P}\Delta A_{\mathrm{substrate},i}}$$</div>
+          <p><em>K</em> converts units, including hours to days. Each rate uses only intervals with its
+            metabolite measured; <em>P</em> contains intervals with both yield components measured.
+            Yields include signed changes before checking positive net consumption against
+            minimum × mean window volume × number of paired intervals (volume factor 1 in Batch).
+            They are never averages of interval yields. Missing coverage stays explicit in the CSV,
+            alongside balances, integrals, denominator limits and estimator names.
+            See <a href="docs/calculos.md" target="_blank" rel="noopener">the full calculation method</a>.</p>
 
           <!-- 6. Calculation modes summary -->
           <h5>6. Calculation modes summary</h5>
@@ -1118,6 +1156,6 @@
   <!-- Bootstrap JS -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <!-- App -->
-  <script src="app.js?v=20261218-5"></script>
+  <script src="app.js?v=20261218-6"></script>
 </body>
 </html>

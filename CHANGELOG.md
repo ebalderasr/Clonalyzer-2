@@ -2,6 +2,30 @@
 
 ## 2026-12-18
 
+### Resúmenes integrales SFH y documentación del método
+
+- Las tasas q por fase ahora son la suma de balances dividida entre la integral
+  celular de los mismos intervalos medidos, por cultivo independiente. Sustituyen
+  a la media ponderada por horas. μ y derivadas de citometría mantienen su
+  ponderación temporal; las tasas de intervalo mantienen el método híbrido.
+- En ventanas mixtas de Fed-batch se usa una base común de cantidades e ITVC,
+  convirtiendo los intervalos iniciales por concentración con su volumen medio.
+  Batch conserva cambios de concentración e IVCD, sin requerir volumen.
+- Los rendimientos de fase son cocientes de totales pareados con cambios firmados,
+  no medias de cocientes. Exigen consumo neto positivo superior al umbral.
+- Se añadieron filtros configurables de consumo mínimo para rendimientos, con
+  valores iniciales SFH de 0.1 g/L de glucosa y 0.05 mM de glutamina. Se convierten
+  y acumulan según volumen medio y número de intervalos; no filtran las tasas q.
+  Se documentan como criterios conservadores, sin atribuirlos a una resolución
+  universal del analizador ni a una propagación de incertidumbre.
+- CSV y JSON conservan bases, balances, integrales, totales pareados, umbrales,
+  estimadores y coberturas. Barras, heatmap y estadística usan los valores nuevos;
+  los resultados anteriores requieren reanalizar el archivo original.
+- El [método completo](docs/calculos.md), README, ayuda de la aplicación y guía de
+  comparaciones describen las fórmulas y unidades. El flujo habitual usa mediciones
+  post-feed; su reconstrucción en SFH es una excepción del ejemplo y no una
+  función de Clonalyzer.
+
 ### Carga y procesamiento
 
 - La citometría empieza plegada y desactivada. Al activarla se eligen los canales;
@@ -29,9 +53,10 @@
 
 - Se añadieron barras de fase exponencial y estacionaria con ventanas independientes
   que se recalculan sin volver a cargar el CSV.
-- Cada cultivo independiente aporta una media ponderada por duración de sus
-  intervalos completos. Los resúmenes exportan número de intervalos y horas cubiertas
-  por parámetro; las barras muestran media ± desviación estándar entre cultivos.
+- Cada cultivo independiente aporta un valor de fase a partir de sus intervalos
+  completos, usando los estimadores descritos arriba. Los resúmenes exportan
+  número de intervalos y horas cubiertas por parámetro; las barras muestran
+  media ± desviación estándar entre cultivos.
 - La estadística es opcional y empieza desactivada. Control, activación y α se
   sincronizan entre las pestañas exponencial, estacionaria y heatmap.
 - Se comparan las clonas contra el control con Welch bilateral y corrección de
@@ -78,7 +103,15 @@
 
 ### Validación realizada
 
-- 37 pruebas `unittest` y las cinco pruebas funcionales existentes aprobadas.
+- 46 pruebas `unittest` y las cinco pruebas funcionales existentes aprobadas
+  tras adoptar los resúmenes integrales.
+- Comparación contra el cálculo SFH de referencia: siete parámetros por cada
+  uno de los doce cultivos en ambas fases y en la ventana mixta 0–288 h,
+  coincidentes con tolerancia numérica de 10⁻¹². Las 129 tasas de intervalo
+  se conservan; ambos rendimientos coinciden también en los ausentes por umbral.
+- Verificación en Chromium de los promedios estacionarios SFH, edición de mínimos
+  de consumo y conservación de estimadores/umbrales en CSV/JSON. El ZIP exportado
+  permite reconstruir el balance de glucosa desde q y la integral celular.
 - Sintaxis JavaScript y diferencias de Git verificadas.
 - Flujo completo comprobado en Chromium sobre la web publicada: CSV experimental,
   ventanas, control compartido, orden de clonas, paletas y exportaciones PNG/PDF/ZIP.

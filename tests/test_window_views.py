@@ -21,6 +21,10 @@ class WindowViewTests(unittest.TestCase):
                                  c.INTERVAL_START: start, c.INTERVAL_DT: end - start,
                                  c.FEED_COL: False, c.PHASE: c.PHASE_EXP,
                                  c.MU: value * factor / 100, c.QGLC_PMOL: value * factor,
+                                 c.BALANCE_BASIS: "concentration", c.CELL_EXPOSURE: 24e9,
+                                 c.THRESHOLD_VOLUME: 1.0,
+                                 c.D_GLC: value * factor * 1e9 * c.MW_GLC / c.PG_PER_G,
+                                 c.D_PRODUCT: np.nan,
                                  c.QP: np.nan})
         self.df = pd.DataFrame(rows)
         c._state.clear()
