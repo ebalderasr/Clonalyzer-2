@@ -180,6 +180,16 @@ class WindowViewTests(unittest.TestCase):
         self.assertEqual(c._state["comparison_settings"]["control"], "B")
         self.assertEqual(c._state["window_views"], previous)
 
+    def test_latest_response_restores_order_if_browser_discarded_a_superseded_response(self):
+        c.update_comparison_views_json(json.dumps(self.shared_request()))
+        request = self.shared_request()
+        request["clone_order"] = ["C", "A", "B"]  # Browser still shows the original order.
+        response = c.update_comparison_views_json(json.dumps(request))
+        self.assertIn("scatter", response["plots"])
+        self.assertEqual(response["clones"][0], "B")
+        first = next(spec for spec in response["plots"]["scatter"].values() if spec)
+        self.assertEqual(first["traces"][0]["meta"]["clone"], "B")
+
     def test_significance_marks_and_replicates_share_finite_numeric_bar_positions(self):
         c._state["clones"] = ["2F2", "3E8", "WT"]
         c._state["pal"] = c._palette(c._state["clones"])

@@ -827,7 +827,7 @@ function scheduleWindowUpdate(slot, delay = 0) {
                     windows[phase] = {start, end};
                 }
                 windows.heatmap = {phase: document.querySelector('#window-controls-heatmap [name="phase"]').value};
-                pyodide.globals.set("_comparison_request_json", JSON.stringify({settings, windows}));
+                pyodide.globals.set("_comparison_request_json", JSON.stringify({settings, windows, clone_order: results.info.clones}));
                 const proxy = await pyodide.runPythonAsync("update_comparison_views_json(_comparison_request_json)");
                 let response;
                 try { response = deepConvert(proxy); } finally { proxy.destroy(); }

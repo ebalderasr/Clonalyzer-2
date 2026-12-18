@@ -1654,7 +1654,9 @@ def update_comparison_views_json(request_json):
     if heatmap_phase not in parsed:
         raise ValueError("Fase del heatmap desconocida.")
     ordered = [control] + [clone for clone in base_clones if clone != control]
-    order_changed = ordered != _state["clones"]
+    # A superseded request may have updated Python while the browser discarded
+    # its response. Compare against the order actually displayed by the client.
+    order_changed = ordered != request.get("clone_order", _state["clones"])
     previous = _state.copy()
     try:
         _state["window_views"] = dict(_state.get("window_views", {}))
