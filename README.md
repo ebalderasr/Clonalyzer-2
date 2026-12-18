@@ -71,7 +71,7 @@ Select **Lote** (batch) for concentration-based calculations, or **Lote alimenta
 
 **Step 4 — Analyze and explore**
 
-Click **Analyze data**. In seconds you get four families of interactive charts — scatter, mean ± SD, exponential-phase bar plots, and pairwise correlations. Download everything as a ZIP or generate a compact PDF report for your lab notebook.
+Click **Analyze data**. In seconds you get six families of interactive charts — scatter, mean ± SD, exponential and stationary bars, Z-score heatmaps, and pairwise correlations. Download everything as a ZIP or generate a compact PDF report for your lab notebook.
 
 <img src="Fig/step4.png" alt="Step 4 – Results and charts" width="700"/>
 
@@ -162,7 +162,7 @@ $$Y_{Lac/Glc} = \frac{M_{Lac,2} - M_{Lac,1}}{M_{Glc,1} - M_{Glc,2}} \quad Y_{Glu
 | **Zero installation** | Runs fully client-side via Pyodide — no Python, no pip, no server |
 | **20+ kinetic parameters** | µ, qGlc, qLac, qP, qGln, qGlu, yields, IVCD/ITVC, fluorescence kinetics |
 | **Batch & fed-batch modes** | Concentration-based (Lote) or hybrid mass-balance (Lote alimentado) with automatic phase detection |
-| **4 interactive plot families** | Scatter · Mean ± SD · Exponential phase bars · Correlations |
+| **6 interactive plot families** | Scatter · Mean ± SD · Exponential and stationary bars · Z heatmap · Correlations |
 | **Configurable phase window** | Set exponential phase start and end independently |
 | **Custom correlations** | Build any pairwise plot on demand, segmented by clone and phase |
 | **PDF reports** | Full report (A4 landscape, one chart per page) or compact report (Letter portrait, 8 charts per page) with the Clonalyzer logo — ready to paste into a lab notebook |
@@ -230,6 +230,11 @@ Process variables (`OsM`, `pH`, `O2`, `CO2`) are also available in the time-seri
 ---
 
 ## Calculation and plotting improvements
+
+- **Exponential and stationary bars:** independent editable windows recalculate automatically from the loaded data. Optional Welch tests compare independent cultures against a selected clone control, with Holm correction and downloadable p-value tables.
+- **Z-score heatmap:** standardized clone means per parameter, following the selected phase window; optional significance dots use tests on culture-level values and Holm correction across the heatmap.
+- **Prism palettes:** automatic clone colors from eight ggprism schemes, plus individual color overrides. Windows and statistical settings survive palette changes.
+- [Window comparisons, statistical methods, palettes and exports](docs/comparaciones.md) are documented in detail.
 
 - Plotly 2.35.2 is bundled in `vendor/`, with its licenses. A blocked Plotly CDN no longer prevents plotting. Loading checks offer fallback sources and a retry button. Pyodide and other external libraries still need internet on first load.
 - Time-series axes scale to the full experiment, including times beyond 270 h. Missing mean values break lines instead of drawing through gaps. Hover labels show replicate IDs or the number of measured replicates.

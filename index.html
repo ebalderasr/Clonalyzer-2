@@ -25,7 +25,7 @@
   <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
-  <link rel="stylesheet" href="style.css?v=20261218-1" />
+  <link rel="stylesheet" href="style.css?v=20261218-2" />
 </head>
 
 <body>
@@ -450,7 +450,16 @@
             Apply to all charts
           </button>
         </div>
+        <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+          <label for="palette-select" class="small">Paleta de clonas</label>
+          <select id="palette-select" class="form-select form-select-sm" style="max-width:280px;"></select>
+          <div id="palette-swatches" class="palette-swatches" aria-label="Vista previa de colores"></div>
+        </div>
+        <p id="palette-note" class="small text-muted"></p>
         <div id="clone-color-pickers" class="d-flex flex-wrap gap-4"></div>
+        <p class="small text-muted mt-2 mb-0">Puedes ajustar cada clona manualmente. Esquemas Prism según el
+          <a href="https://csdaw.github.io/ggprism/reference/prism_colour_pal.html" target="_blank" rel="noopener">catálogo de ggprism</a>.
+          La escala del heatmap representa Z y conserva sus colores divergentes.</p>
       </div>
 
       <!-- Plots -->
@@ -482,7 +491,17 @@
           <li class="nav-item">
             <button class="nav-link" data-bs-toggle="tab"
                     data-bs-target="#tab-bars-pane" type="button" role="tab">
-              <span class="material-icons tab-icon">bar_chart</span>Exp Phase
+              <span class="material-icons tab-icon">bar_chart</span>Barras exponencial
+            </button>
+          </li>
+          <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-stationary-pane" type="button" role="tab">
+              <span class="material-icons tab-icon">bar_chart</span>Barras estacionaria
+            </button>
+          </li>
+          <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-heatmap-pane" type="button" role="tab">
+              <span class="material-icons tab-icon">grid_on</span>Heatmap Z
             </button>
           </li>
           <li class="nav-item">
@@ -514,7 +533,16 @@
             <div id="tab-lines" class="row"></div>
           </div>
           <div id="tab-bars-pane" class="tab-pane fade" role="tabpanel">
+            <div id="window-controls-exp" class="window-controls"></div>
             <div id="tab-bars" class="row"></div>
+          </div>
+          <div id="tab-stationary-pane" class="tab-pane fade" role="tabpanel">
+            <div id="window-controls-stat" class="window-controls"></div>
+            <div id="tab-stationary" class="row"></div>
+          </div>
+          <div id="tab-heatmap-pane" class="tab-pane fade" role="tabpanel">
+            <div id="window-controls-heatmap" class="window-controls"></div>
+            <div id="tab-heatmap" class="row"></div>
           </div>
           <div id="tab-corr-pane" class="tab-pane fade" role="tabpanel">
             <div id="tab-correlations" class="row"></div>
@@ -1094,6 +1122,6 @@
   <!-- Bootstrap JS -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <!-- App -->
-  <script src="app.js?v=20261218-1"></script>
+  <script src="app.js?v=20261218-2"></script>
 </body>
 </html>

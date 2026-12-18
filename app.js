@@ -13,6 +13,143 @@ let selectedFile = null;
 let postFeedVisible = true;
 const chartEdits = new Map();
 let plotlyLoadPromise = null;
+let windowSession = 0;
+let windowQueue = Promise.resolve();
+const windowTasks = {};
+const dirtyWindowViews = new Set();
+const WINDOW_GALLERIES = {exp: "tab-bars", stat: "tab-stationary", heatmap: "tab-heatmap"};
+const WINDOW_FAMILIES = {exp: "bars", stat: "stationary", heatmap: "heatmap"};
+
+// RGB entries from ggprism, data-raw/colour-palettes.yml (Prism colour schemes).
+// Source: https://github.com/csdaw/ggprism/blob/master/data-raw/colour-palettes.yml
+const CLONE_PALETTES = {
+  "clonalyzer": {
+    "name": "Clonalyzer (original)",
+    "colors": [
+      "#000000",
+      "#FF0066",
+      "#107F80",
+      "#F0E442",
+      "#0072B2",
+      "#D55E00",
+      "#CC79A7",
+      "#999999"
+    ]
+  },
+  "prism_colors": {
+    "name": "Prism · Colors",
+    "colors": [
+      "#0000FF",
+      "#FF0000",
+      "#00C000",
+      "#AD07E3",
+      "#FF8000",
+      "#000000",
+      "#94641F",
+      "#000080",
+      "#610051",
+      "#A00000",
+      "#056943",
+      "#F2B77C",
+      "#00FF00",
+      "#90BFF9",
+      "#C0C0FF",
+      "#606060",
+      "#FFFF00",
+      "#C06000",
+      "#D4D4D4",
+      "#C0C000"
+    ]
+  },
+  "prism_colorblind_safe": {
+    "name": "Prism · Colorblind Safe",
+    "colors": [
+      "#000000",
+      "#FF0066",
+      "#107F80",
+      "#40007F",
+      "#AA66FF",
+      "#66CCFE"
+    ]
+  },
+  "prism_floral": {
+    "name": "Prism · Floral",
+    "colors": [
+      "#285291",
+      "#4F2B8E",
+      "#91188E",
+      "#539027",
+      "#0D405B",
+      "#34274D",
+      "#91181D",
+      "#2C3324",
+      "#022240",
+      "#21063F",
+      "#3D0620",
+      "#022013"
+    ]
+  },
+  "prism_waves": {
+    "name": "Prism · Waves",
+    "colors": [
+      "#031431",
+      "#6F5A35",
+      "#63615D",
+      "#33565F",
+      "#27292B"
+    ]
+  },
+  "prism_starry": {
+    "name": "Prism · Starry",
+    "colors": [
+      "#000000",
+      "#042E3D",
+      "#765A22",
+      "#44726D",
+      "#9A9343"
+    ]
+  },
+  "prism_pearl": {
+    "name": "Prism · Pearl",
+    "colors": [
+      "#000000",
+      "#4D402F",
+      "#22456F",
+      "#B63530",
+      "#85827A",
+      "#705443"
+    ]
+  },
+  "prism_shades_of_gray": {
+    "name": "Prism · Shades of Gray",
+    "colors": [
+      "#000000",
+      "#A0A0A4",
+      "#808080",
+      "#A0A0A4",
+      "#606060",
+      "#A0A0A4",
+      "#606060",
+      "#A0A0A4",
+      "#A0A0A4"
+    ]
+  },
+  "prism_prism_light": {
+    "name": "Prism · Prism Light",
+    "colors": [
+      "#2C1453",
+      "#114CE8",
+      "#0E6F7C",
+      "#FB4F06",
+      "#FB0005",
+      "#A48AD3",
+      "#1CC5FE",
+      "#6FC7CF",
+      "#FBA27D",
+      "#FB7D80"
+    ]
+  }
+};
 
 // ── DOM refs (populated after DOMContentLoaded) ────────────────────────────────
 let elInitBar, elInitMsg, elInitSection;
@@ -303,6 +440,7 @@ function displayResults(r) {
     }
     document.getElementById("data-quality").classList.toggle("d-none", !notes.children.length);
     renderColorPickers(r.info.clones, r.info.palette || {});
+    setupPaletteSelector();
 
     // Show/hide mode warnings
     const batchWarn     = document.getElementById("batch-postfeed-warning");
@@ -345,7 +483,7 @@ function displayResults(r) {
     }
     renderPlotTab("tab-scatter",      r.plots.scatter);
     renderPlotTab("tab-lines",        r.plots.lines);
-    renderPlotTab("tab-bars",         r.plots.bars);
+    setupWindowViews(r.window_views);
     renderPlotTab("tab-correlations", r.plots.correlations);
     document.querySelector("#plot-tabs .nav-link")?.click();
     populateCustomCorrSelects(r.avail_cols || []);
@@ -373,6 +511,10 @@ function renderColorPickers(clones, palette) {
         input.value = palette[c] || "#000000";
         input.className = "clone-color-input";
         input.title = `Color for ${c}`;
+        input.addEventListener("input", () => {
+            document.getElementById("palette-select").value = "custom";
+            showPalettePreview();
+        });
 
         const label = document.createElement("span");
         label.className = "clone-name";
@@ -384,11 +526,48 @@ function renderColorPickers(clones, palette) {
     show(document.getElementById("clone-colors-section"));
 }
 
+function setupPaletteSelector() {
+    const select = document.getElementById("palette-select");
+    select.replaceChildren(...Object.entries(CLONE_PALETTES).map(([key, palette]) => new Option(palette.name, key)));
+    select.appendChild(new Option("Personalizada (colores individuales)", "custom"));
+    select.value = results.info.palette_scheme || "clonalyzer";
+    select.onchange = applySelectedPalette;
+    showPalettePreview();
+}
+
+function showPalettePreview() {
+    const key = document.getElementById("palette-select").value;
+    const colors = CLONE_PALETTES[key]?.colors || results.info.clones.map((_, i) => document.getElementById(`clone-color-${i}`).value);
+    const preview = document.getElementById("palette-swatches");
+    preview.replaceChildren(...colors.map(color => {
+        const swatch = document.createElement("span");
+        swatch.style.backgroundColor = color; swatch.title = color;
+        return swatch;
+    }));
+    document.getElementById("palette-note").textContent =
+        `${colors.length} colores · ${results.info.clones.length} clonas. ` +
+        (key !== "custom" && results.info.clones.length > colors.length ? "La paleta se repite al agotar sus colores; puedes modificar cada clona." : "Seleccionar una paleta la aplica automáticamente. Los ajustes manuales se aplican con el botón superior.");
+}
+
+async function applySelectedPalette() {
+    const select = document.getElementById("palette-select");
+    const palette = CLONE_PALETTES[select.value];
+    if (!palette) { showPalettePreview(); return; }
+    try { assertWindowViewsCurrent(); }
+    catch (error) { select.value = results.info.palette_scheme || "clonalyzer"; alert(error.message); return; }
+    results.info.clones.forEach((_, i) => { document.getElementById(`clone-color-${i}`).value = palette.colors[i % palette.colors.length]; });
+    showPalettePreview();
+    select.disabled = true;
+    try { await applyCloneColors(); }
+    finally { select.disabled = false; }
+}
+
 async function applyCloneColors() {
     const btn = document.getElementById("btn-apply-colors");
     btn.disabled = true;
     btn.textContent = "Applying…";
     try {
+        assertWindowViewsCurrent();
         const clones = results.info.clones;
         const palette = {};
         clones.forEach((c, i) => {
@@ -403,9 +582,12 @@ async function applyCloneColors() {
 
         results.plots = newPlots;
         results.info.palette = palette;
+        results.info.palette_scheme = document.getElementById("palette-select").value;
         renderPlotTab("tab-scatter",      newPlots.scatter);
         renderPlotTab("tab-lines",        newPlots.lines);
         renderPlotTab("tab-bars",         newPlots.bars);
+        renderPlotTab("tab-stationary",   newPlots.stationary);
+        renderPlotTab("tab-heatmap",      newPlots.heatmap);
         renderPlotTab("tab-correlations", newPlots.correlations);
 
         // Restore active tab resize
@@ -510,7 +692,7 @@ function renderPlotTab(tabId, plotsData) {
             return `<div class="col-12"><div class="plots-section-header">${title}</div></div>`;
         }
         return `
-        <div class="col-12 col-lg-6 mb-4">
+        <div class="col-12 ${tabId === "tab-heatmap" ? "" : "col-lg-6"} mb-4">
             <div class="card shadow-sm h-100">
                 <div class="card-header py-2 px-3 small text-muted">
                     ${fname.replace(/_/g, " ")}
@@ -529,7 +711,7 @@ function renderPlotTab(tabId, plotsData) {
             const edit = chartEdits.get(plotId);
             if (edit) applyChartEdit(spec, edit);
             Plotly.newPlot(plotId, spec.traces, spec.layout, PLOTLY_CONFIG);
-            attachChartEditor(document.getElementById(plotId), spec);
+            if (tabId !== "tab-heatmap") attachChartEditor(document.getElementById(plotId), spec);
         }
     }
 }
@@ -618,6 +800,135 @@ function attachChartEditor(plot, spec) {
     plot.parentElement.appendChild(details);
 }
 
+// ── Recalculable phase summaries ───────────────────────────────────────────────
+function setupWindowViews(views) {
+    windowSession++;
+    dirtyWindowViews.clear();
+    for (const task of Object.values(windowTasks)) clearTimeout(task.timer);
+    for (const slot of ["exp", "stat", "heatmap"]) {
+        windowTasks[slot] = {version: 0, timer: null};
+        const panel = document.getElementById(`window-controls-${slot}`);
+        const config = views[slot].config;
+        const phaseLabel = slot === "exp" ? "exponencial" : "estacionaria";
+        panel.innerHTML = `<h3 class="md-section-title">${slot === "heatmap" ? "Heatmap Z por parámetro" : `Parámetros de la fase ${phaseLabel}`}</h3>
+            <p class="small text-muted">${slot === "heatmap" ? "La ventana sigue la fase seleccionada en las pestañas de barras. El color representa Z; ● indica diferencia significativa vs control cuando activas la estadística." : "El cálculo se actualiza al cambiar inicio o fin. Solo se usan intervalos completos dentro de la ventana."}</p>
+            <div class="window-fields">
+            ${slot === "heatmap" ? `<label>Fase<select name="phase" class="form-select form-select-sm"><option value="exp">Exponencial</option><option value="stat">Estacionaria</option></select></label><div>Ventana: <output data-role="window"></output></div>` :
+              `<label>Inicio (h)<input id="${slot}-window-start" name="start" type="number" min="0" step="any" class="form-control form-control-sm" value="${config.start}"></label>
+               <label>Fin (h)<input id="${slot}-window-end" name="end" type="number" min="0" step="any" class="form-control form-control-sm" value="${config.end}"></label>`}
+            <label class="window-stats-toggle"><input id="${slot}-stats" name="stats" type="checkbox"> Estadística vs control (opcional)</label>
+            <label>Clona control<select id="${slot}-control" name="control" class="form-select form-select-sm"></select></label>
+            <label>α<select name="alpha" class="form-select form-select-sm"><option value="0.05">0.05</option><option value="0.01">0.01</option><option value="0.001">0.001</option></select></label>
+            <button class="btn-md-outlined" type="button" data-action="recalculate">Recalcular</button></div>
+            <p class="small mt-2 mb-1" data-role="status" role="status" aria-live="polite"></p>
+            <ul class="small window-notes" data-role="notes"></ul>
+            <details class="window-comparisons d-none"><summary>Comparaciones contra control (Welch bilateral + Holm)</summary>
+              <div class="table-responsive mt-2"><table class="table table-sm small"><thead><tr><th>Parámetro</th><th>Clona</th><th>Control</th><th>n clona</th><th>n control</th><th>Diferencia</th><th>p</th><th>p Holm</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
+            </details>`;
+        const control = panel.querySelector('[name="control"]');
+        for (const clone of results.info.clones) control.appendChild(new Option(clone, clone));
+        control.value = config.control || results.info.clones[0];
+        panel.querySelector('[name="stats"]').checked = config.stats_enabled;
+        panel.querySelector('[name="alpha"]').value = String(config.alpha);
+        panel.querySelector('[name="alpha"]').disabled = !config.stats_enabled;
+        if (slot === "heatmap") panel.querySelector('[name="phase"]').value = config.phase;
+        panel.querySelectorAll("input, select").forEach(input => {
+            input.addEventListener("change", () => scheduleWindowUpdate(slot));
+            if (input.type === "number") input.addEventListener("input", () => scheduleWindowUpdate(slot, 350));
+        });
+        panel.querySelector('[data-action="recalculate"]').onclick = () => scheduleWindowUpdate(slot);
+        applyWindowView(slot, views[slot], false);
+    }
+}
+
+function scheduleWindowUpdate(slot, delay = 0) {
+    const task = windowTasks[slot];
+    if (!task) return;
+    task.version++;
+    clearTimeout(task.timer);
+    dirtyWindowViews.add(slot);
+    document.getElementById(WINDOW_GALLERIES[slot]).classList.add("view-stale");
+    const panel = document.getElementById(`window-controls-${slot}`);
+    panel.querySelector('[data-role="status"]').textContent = "Recalculando…";
+    panel.querySelector('[name="alpha"]').disabled = !panel.querySelector('[name="stats"]').checked;
+    if (slot !== "heatmap" && document.querySelector('#window-controls-heatmap [name="phase"]')?.value === slot) {
+        dirtyWindowViews.add("heatmap");
+        document.getElementById("tab-heatmap").classList.add("view-stale");
+    }
+    const version = task.version, session = windowSession;
+    task.timer = setTimeout(() => {
+        windowQueue = windowQueue.catch(() => {}).then(async () => {
+            if (session !== windowSession || version !== task.version) return;
+            try {
+                const phase = slot === "heatmap" ? panel.querySelector('[name="phase"]').value : slot;
+                if (slot === "heatmap" && dirtyWindowViews.has(phase)) {
+                    throw new Error("Actualiza primero la ventana de barras de la fase seleccionada.");
+                }
+                const source = slot === "heatmap" ? results.window_views[phase].config : null;
+                const rawStart = source ? String(source.start) : panel.querySelector('[name="start"]').value;
+                const rawEnd = source ? String(source.end) : panel.querySelector('[name="end"]').value;
+                const start = Number(rawStart), end = Number(rawEnd);
+                if (!rawStart || !rawEnd || !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= end) {
+                    throw new Error("La ventana requiere 0 ≤ inicio < fin, en horas.");
+                }
+                const config = {start, end, phase, kind: slot === "heatmap" ? "heatmap" : "bars",
+                    stats_enabled: panel.querySelector('[name="stats"]').checked,
+                    control: panel.querySelector('[name="control"]').value,
+                    alpha: Number(panel.querySelector('[name="alpha"]').value)};
+                pyodide.globals.set("_window_config_json", JSON.stringify(config));
+                const proxy = await pyodide.runPythonAsync("make_window_view_json(_window_config_json)");
+                let view;
+                try { view = deepConvert(proxy); } finally { proxy.destroy(); }
+                if (session !== windowSession || version !== task.version) return;
+                applyWindowView(slot, view);
+            } catch (error) {
+                if (session === windowSession && version === task.version) {
+                    panel.querySelector('[data-role="status"]').textContent = `No actualizado: ${error.message}. Se muestran los resultados anteriores.`;
+                }
+            }
+        });
+    }, delay);
+}
+
+function applyWindowView(slot, view, synchronize = true) {
+    results.window_views[slot] = view;
+    results.plots[WINDOW_FAMILIES[slot]] = view.plots;
+    if (slot === "exp") results.summary_csv = view.summary_csv;
+    const panel = document.getElementById(`window-controls-${slot}`);
+    const config = view.config;
+    panel.querySelector('[data-role="status"]').textContent =
+        `${config.start}–${config.end} h · ${config.stats_enabled ? `Welch vs ${config.control}; Holm; α=${config.alpha}` : "Estadística desactivada"}`;
+    const output = panel.querySelector('[data-role="window"]');
+    if (output) output.textContent = `${config.start}–${config.end} h`;
+    const notes = panel.querySelector('[data-role="notes"]');
+    notes.replaceChildren(...view.notes.map(note => {
+        const li = document.createElement("li"); li.textContent = note; return li;
+    }));
+    const table = panel.querySelector("tbody");
+    const statuses = {ok: "Calculado", insufficient_replicates: "Faltan cultivos (≥2/grupo)", zero_variance: "Variación nula", undefined_test: "No calculable"};
+    table.replaceChildren(...view.statistics.map(row => {
+        const tr = document.createElement("tr");
+        const format = value => value == null ? "—" : Number(value).toPrecision(4);
+        for (const value of [row.label, row.clone, row.control, row.n_clone, row.n_control,
+            format(row.difference), format(row.p_value), format(row.p_adjusted), statuses[row.status] || row.status]) {
+            const td = document.createElement("td"); td.textContent = value; tr.appendChild(td);
+        }
+        return tr;
+    }));
+    panel.querySelector("details").classList.toggle("d-none", !config.stats_enabled);
+    dirtyWindowViews.delete(slot);
+    const gallery = document.getElementById(WINDOW_GALLERIES[slot]);
+    gallery.classList.remove("view-stale");
+    renderPlotTab(WINDOW_GALLERIES[slot], view.plots);
+    if (synchronize && slot !== "heatmap" && document.querySelector('#window-controls-heatmap [name="phase"]').value === slot) {
+        scheduleWindowUpdate("heatmap");
+    }
+}
+
+function assertWindowViewsCurrent() {
+    if (dirtyWindowViews.size) throw new Error("Hay ventanas pendientes o inválidas. Revisa los controles de barras/heatmap antes de exportar o cambiar colores.");
+}
+
 // ── ZIP download ───────────────────────────────────────────────────────────────
 async function downloadZip() {
     if (!results) return;
@@ -626,17 +937,26 @@ async function downloadZip() {
     btn.disabled = true;
 
     try {
+        assertWindowViewsCurrent();
         const zip = new JSZip();
         zip.file("data_kinetics_processed.csv", results.processed_csv);
         zip.file("data_exp_phase_summary.csv",  results.summary_csv);
         zip.file("analysis_notes.json", JSON.stringify(results.info, null, 2));
         zip.file("chart_settings.json", JSON.stringify(Object.fromEntries(chartEdits), null, 2));
+        for (const [slot, view] of Object.entries(results.window_views)) {
+            zip.file(`windows/${slot}_replicate_summary.csv`, view.summary_csv);
+            zip.file(`windows/${slot}_statistics.csv`, view.statistics_csv);
+            zip.file(`windows/${slot}_settings.json`, JSON.stringify({config: view.config, notes: view.notes}, null, 2));
+            if (view.heatmap_csv) zip.file(`windows/${slot}_z_values.csv`, view.heatmap_csv);
+        }
 
         const folders = {
             "plots/01_scatter":        results.plots.scatter,
             "plots/02_lines":          results.plots.lines,
             "plots/03_bars_exp_phase": results.plots.bars,
             "plots/04_correlations":   results.plots.correlations,
+            "plots/05_bars_stationary": results.plots.stationary,
+            "plots/06_heatmap": results.plots.heatmap,
         };
 
         // Count total plots for progress display (exclude section sentinel keys)
@@ -718,11 +1038,14 @@ const PDF_GROUPS = [
     { key: "scatter",      label: "Dispersión (µ, q, rendimientos)", icon: "scatter_plot" },
     { key: "lines",        label: "Tendencias temporales",           icon: "show_chart"   },
     { key: "bars",         label: "Resumen fase exponencial",        icon: "bar_chart"    },
+    { key: "stationary",   label: "Resumen fase estacionaria",       icon: "bar_chart"    },
+    { key: "heatmap",      label: "Heatmap Z",                       icon: "grid_on"      },
     { key: "correlations", label: "Correlaciones",                   icon: "hub"          },
 ];
 
 function openPdfModal() {
     if (!results) return;
+    try { assertWindowViewsCurrent(); } catch (error) { alert(error.message); return; }
 
     const listEl = document.getElementById("pdf-chart-list");
     listEl.innerHTML = "";
@@ -783,6 +1106,7 @@ async function generatePdf() {
     btn.disabled = true;
 
     try {
+        assertWindowViewsCurrent();
         // A4 landscape: 297 × 210 mm
         const doc  = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
         const W = 297, H = 210;
@@ -893,6 +1217,7 @@ async function generateCompactPdf() {
     btn.disabled = true;
 
     try {
+        assertWindowViewsCurrent();
         // Letter portrait: 215.9 × 279.4 mm  —  2 columns × 4 rows = 8 charts/page
         const doc  = new jsPDF({ orientation: "portrait", unit: "mm", format: "letter" });
         const PW = 215.9, PH = 279.4;
@@ -1008,6 +1333,9 @@ async function generateCompactPdf() {
 
 // ── Analyze another file ───────────────────────────────────────────────────────
 function analyzeAnother() {
+    windowSession++;
+    for (const task of Object.values(windowTasks)) clearTimeout(task.timer);
+    dirtyWindowViews.clear();
     // Destroy existing Plotly charts to free memory
     document.querySelectorAll(".js-plotly-plot").forEach(div => Plotly.purge(div));
     results = null;

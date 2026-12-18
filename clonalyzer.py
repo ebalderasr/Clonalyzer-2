@@ -10,6 +10,7 @@ import io
 import csv
 import json
 import math
+import warnings as python_warnings
 from itertools import islice
 import numpy as np
 import pandas as pd
@@ -677,31 +678,62 @@ def _compute(df: pd.DataFrame, exp_start: float, exp_end: float,
     )
     df["in_exp_window"] = (df[INTERVAL_START] >= exp_start) & (df["t_hr"] <= exp_end)
     df.attrs["exp_window_h"] = exp_end - exp_start
+    df.attrs["exp_window_start"] = exp_start
+    df.attrs["exp_window_end"] = exp_end
     return df
 
 
-def _summarise(df: pd.DataFrame, fluor_set=None) -> pd.DataFrame:
-    exp = df[(df[PHASE] == PHASE_EXP) & df["in_exp_window"]]
-    rate_map = [(QGLC_PMOL,"qGlc_pmol_exp"),(QLAC_PMOL,"qLac_pmol_exp"),(QP,"qP_exp"),
+def _summary_rate_map(df, fluor_set=None):
+    rate_map = [(MU, "mu_exp"), (QGLC_PMOL,"qGlc_pmol_exp"),(QLAC_PMOL,"qLac_pmol_exp"),(QP,"qP_exp"),
                 (QGLN_D,"qGln_exp"),(QGLU_D,"qGlu_exp"),(QC_SPEC,"qC_exp"),
                 (Y_LG,"Y_Lac_Glc_exp"),(Y_GQ,"Y_Glu_Gln_exp"),
                 (Y_XG,"Y_cells_Glc_exp"),(Y_XE,"Y_cells_Glu_exp")]
     rate_map += [(rc, f"d{lbl}_dt_exp") for _, rc, lbl in _active_fluor(df, fluor_set)]
+    return rate_map
+
+
+def _summarise_window(df, start, end, fluor_set=None):
+    """One duration-weighted estimate per independent culture and parameter.
+
+    Only complete biological intervals are included. A phase name labels the
+    selected window; it does not change which observations fall inside it.
+    """
+    if not (math.isfinite(start) and math.isfinite(end) and 0 <= start < end):
+        raise ValueError("La ventana requiere 0 ≤ inicio < fin, en horas.")
+    selected = df[(df[INTERVAL_START] >= start) & (df["t_hr"] <= end)
+                  & (df[INTERVAL_DT] > 0) & ~df[FEED_COL]]
+    groups = dict(tuple(selected.groupby(["Clone", "Rep"], sort=False)))
+    rate_map = _summary_rate_map(df, fluor_set)
 
     records = []
-    exp_groups = dict(tuple(exp.groupby(["Clone", "Rep"], sort=False)))
     for (clone, rep), _ in df.groupby(["Clone","Rep"], sort=False):
-        grp = exp_groups.get((clone, rep), exp.iloc[:0])
-        row = {"Clone": clone, "Rep": rep, "exp_window_h": df.attrs["exp_window_h"]}
-        for col, key in [(MU, "mu_exp")] + rate_map:
+        grp = groups.get((clone, rep), selected.iloc[:0])
+        row = {"Clone": clone, "Rep": rep, "window_start_hr": start, "window_end_hr": end}
+        for col, _ in rate_map:
             if col in grp.columns:
-                valid = grp[col].notna() & (grp[INTERVAL_DT] > 0)
-                row[key] = (np.average(grp.loc[valid, col], weights=grp.loc[valid, INTERVAL_DT])
+                valid = np.isfinite(grp[col])
+                row[col] = (np.average(grp.loc[valid, col], weights=grp.loc[valid, INTERVAL_DT])
                             if valid.any() else np.nan)
-                row[f"{key}_n_intervals"] = int(valid.sum())
-                row[f"{key}_coverage_h"] = float(grp.loc[valid, INTERVAL_DT].sum())
+                row[f"{col}_n_intervals"] = int(valid.sum())
+                row[f"{col}_coverage_h"] = float(grp.loc[valid, INTERVAL_DT].sum())
         records.append(row)
     return pd.DataFrame(records)
+
+
+def _legacy_summary(summary, df, fluor_set=None):
+    rename = {}
+    for col, key in _summary_rate_map(df, fluor_set):
+        for suffix in ["", "_n_intervals", "_coverage_h"]:
+            rename[col + suffix] = key + suffix
+    result = summary.rename(columns=rename).copy()
+    result["exp_window_h"] = result["window_end_hr"] - result["window_start_hr"]
+    return result
+
+
+def _summarise(df: pd.DataFrame, fluor_set=None) -> pd.DataFrame:
+    summary = _summarise_window(df, df.attrs["exp_window_start"],
+                                df.attrs["exp_window_end"], fluor_set)
+    return _legacy_summary(summary, df, fluor_set)
 
 
 def _add_carbon_metrics(df: pd.DataFrame) -> pd.DataFrame:
@@ -810,7 +842,7 @@ def _scatter_data(df, clones, pal, fluor_set=None, show_postfeed=True):
                         "name": str(c),
                         "mode": "markers",
                         "type": "scatter",
-                        "marker": {"color": pal[c], "size": 8, "opacity": 0.8},
+                        "marker": {"color": pal[c], "size": 8, "opacity": 1.0},
                         "legendgroup": str(c),
                         "showlegend":  True,
                         "hovertemplate": (
@@ -837,7 +869,7 @@ def _scatter_data(df, clones, pal, fluor_set=None, show_postfeed=True):
                                 "color":   pal[c],
                                 "size":    8,
                                 "symbol":  "circle-open",
-                                "opacity": 0.8,
+                                "opacity": 1.0,
                             },
                             "legendgroup": str(c),
                             "showlegend":  False,
@@ -923,7 +955,7 @@ def _lines_data(df, clones, pal, fluor_set=None, show_postfeed=True):
                             "color":   pal[c],
                             "size":    8,
                             "symbol":  "circle-open",
-                            "opacity": 0.8,
+                            "opacity": 1.0,
                         },
                         "legendgroup": str(c),
                         "showlegend":  False,
@@ -974,7 +1006,7 @@ def _bars_data(summary, clones, pal, fluor_set=None):
                     "width":     6,
                 },
                 "name":        str(c),
-                "marker":      {"color": pal[c], "opacity": 0.85},
+                "marker":      {"color": pal[c], "opacity": 1.0},
                 "showlegend":  True,
                 "legendgroup": str(c),
                 "hovertemplate": (
@@ -1072,7 +1104,7 @@ def _make_corr_data(df, xcol, ycol, xlabel, ylabel, clones, pal):
                     "color":  pal[clone],
                     "symbol": symbol,
                     "size":   8,
-                    "opacity": 0.8,
+                    "opacity": 1.0,
                 },
                 "legendgroup": grp_key,
                 "showlegend":  True,
@@ -1333,6 +1365,245 @@ def make_multi_axis_timeseries(clone, cols_json, ranges_json="[]"):
     return {"traces": traces, "layout": layout}
 
 
+# ── Window comparisons and Z-score heatmap ─────────────────────────────────────
+
+def _window_metrics(df, fluor_set=None):
+    by_key = {key: col for col, key in _summary_rate_map(df, fluor_set)}
+    return [(by_key[key], label.replace(" exp", ""), fname)
+            for _, specs in BAR_GROUPS for key, label, fname in specs
+            if key in by_key and by_key[key] in df]
+
+
+def _holm_adjust(pvalues):
+    """Holm step-down FWER correction; untestable planned tests count as p=1.
+
+    Keep their output missing, so an untestable comparison cannot become a
+    statement of no difference. Family size includes all planned comparisons.
+    """
+    values = np.array([1.0 if p is None else p for p in pvalues], dtype=float)
+    order = np.argsort(values, kind="stable")
+    adjusted = np.empty(len(values))
+    ceiling = 0.0
+    for rank, index in enumerate(order):
+        ceiling = max(ceiling, (len(values) - rank) * values[index])
+        adjusted[index] = min(1.0, ceiling)
+    return [None if p is None else float(adjusted[i]) for i, p in enumerate(pvalues)]
+
+
+def _control_comparisons(summary, metrics, clones, control, alpha, family):
+    """Welch tests of culture-level estimates, never of timepoints."""
+    rows = []
+    for metric, label, _ in metrics:
+        reference = summary.loc[summary.Clone == control, metric].dropna().to_numpy(dtype=float)
+        for clone in clones:
+            if clone == control:
+                continue
+            values = summary.loc[summary.Clone == clone, metric].dropna().to_numpy(dtype=float)
+            row = {"parameter": metric, "label": label, "clone": clone,
+                   "control": control, "n_clone": len(values), "n_control": len(reference),
+                   "difference": _v(values.mean() - reference.mean()) if len(values) and len(reference) else None,
+                   "t_statistic": None, "p_value": None, "p_adjusted": None,
+                   "significant": False, "status": "insufficient_replicates"}
+            if min(len(values), len(reference)) >= 2:
+                if np.var(values, ddof=1) == 0 and np.var(reference, ddof=1) == 0:
+                    row["status"] = "zero_variance"
+                else:
+                    with python_warnings.catch_warnings():
+                        python_warnings.simplefilter("ignore", RuntimeWarning)
+                        test = stats.ttest_ind(values, reference, equal_var=False, alternative="two-sided")
+                    row["t_statistic"], row["p_value"] = _v(test.statistic), _v(test.pvalue)
+                    row["status"] = "ok" if row["p_value"] is not None else "undefined_test"
+            rows.append(row)
+    families = ([rows] if family == "heatmap" else
+                [[r for r in rows if r["parameter"] == metric] for metric, _, _ in metrics])
+    for group in families:
+        for row, adjusted in zip(group, _holm_adjust([r["p_value"] for r in group])):
+            row["p_adjusted"] = adjusted
+            row["significant"] = adjusted is not None and adjusted < alpha
+            row["correction"] = "Holm"
+            row["family"] = "all displayed parameters and clones" if family == "heatmap" else row["parameter"]
+            row["family_size"] = len(group)
+    return rows
+
+
+def _window_bars(summary, metrics, comparisons, config):
+    df, clones, pal = _state["df"], _state["clones"], _state["pal"]
+    legacy = _legacy_summary(summary, df, _state.get("fluor_set"))
+    plots = _bars_data(legacy, clones, pal, _state.get("fluor_set"))
+    by_name = {fname: (metric, label) for metric, label, fname in metrics}
+    lookup = {(r["parameter"], r["clone"]): r for r in comparisons}
+    phase = "Exponencial" if config["phase"] == "exp" else "Estacionaria"
+    out = {}
+    for name, spec in plots.items():
+        name_out = name if config["phase"] == "exp" else name.replace("_Exp", "_Stat")
+        if spec is None:
+            out[name_out] = None
+            continue
+        metric, label = by_name[name]
+        layout = spec["layout"]
+        layout["yaxis"]["title"] = label
+        layout["title"] = {"text": f"{phase}: {config['start']:g}–{config['end']:g} h", "font": {"size": 13}}
+        layout["margin"]["t"] = 55
+        layout["meta"] = {"window": config, "parameter": metric}
+        annotations = layout.setdefault("annotations", [])
+        for annotation in annotations:
+            annotation["text"] = annotation["text"].replace("exp. window", "selected window")
+        upper, lower = [], []
+        for trace in spec["traces"]:
+            clone = trace["name"]
+            measured = summary[(summary.Clone == clone) & summary[metric].notna()]
+            comparison = lookup.get((metric, clone))
+            if trace["type"] == "scatter":
+                trace["customdata"] = measured.Rep.astype(str).tolist()
+                trace["hovertemplate"] = "<b>%{x}</b><br>Rep: %{customdata}<br>Value: %{y:.4g}<extra></extra>"
+                continue
+            mean = trace["y"][0]
+            sd = trace["error_y"]["array"][0]
+            ptext = (f"{comparison['p_adjusted']:.4g}" if comparison and comparison["p_adjusted"] is not None
+                     else "control" if config["stats_enabled"] and clone == config["control"] else "not tested")
+            trace["customdata"] = [[len(measured), ptext]]
+            trace["hovertemplate"] = "<b>%{x}</b><br>Mean: %{y:.4g}<br>n cultures: %{customdata[0]}<br>p Holm: %{customdata[1]}<extra></extra>"
+            if mean is not None:
+                upper.append(mean + sd)
+                lower.append(mean - sd)
+        span = max(upper + [0]) - min(lower + [0])
+        padding = 0.08 * (span or 1)
+        mark_top = []
+        for trace in spec["traces"]:
+            if trace["type"] != "bar" or trace["y"][0] is None:
+                continue
+            comparison = lookup.get((metric, trace["name"]))
+            if comparison and comparison["significant"]:
+                y = max(0, trace["y"][0] + trace["error_y"]["array"][0]) + padding
+                p = comparison["p_adjusted"]
+                annotations.append({"x": trace["name"], "y": y, "xref": "x", "yref": "y",
+                                    "text": "***" if p < .001 else "**" if p < .01 else "*",
+                                    "showarrow": False, "font": {"size": 16, "color": "#222"}})
+                mark_top.append(y)
+        if mark_top:
+            layout["yaxis"]["range"] = [min(lower + [0]) - padding, max(upper + mark_top) + padding]
+        if config["stats_enabled"]:
+            layout["title"]["text"] += f"<br><sup>Welch vs {config['control']} · Holm · α={config['alpha']:g}</sup>"
+            layout["margin"]["t"] = 75
+        out[name_out] = spec
+    return out
+
+
+def _window_heatmap(summary, metrics, comparisons, config):
+    clones = _state["clones"]
+    lookup = {(r["parameter"], r["clone"]): r for r in comparisons}
+    z_rows, custom_rows, labels, values_csv, annotations = [], [], [], [], []
+    for metric, label, _ in metrics:
+        means = summary.groupby("Clone")[metric].mean().reindex(clones)
+        valid = means.dropna()
+        z = pd.Series(np.nan, index=clones)
+        if len(valid) >= 2:
+            sd = float(valid.std(ddof=0))
+            z.loc[valid.index] = (valid - valid.mean()) / sd if sd > 0 else 0.0
+        z_rows.append(_to_list(z))
+        labels.append(label)
+        custom = []
+        for clone in clones:
+            n = int(summary.loc[summary.Clone == clone, metric].notna().sum())
+            row = lookup.get((metric, clone))
+            p = row["p_adjusted"] if row else None
+            status = row["status"] if row else "control" if config["stats_enabled"] and clone == config["control"] else "statistics disabled"
+            custom.append([_v(means[clone]), n, f"{p:.4g}" if p is not None else "—", status, clone, label])
+            values_csv.append({"parameter": metric, "label": label, "clone": clone,
+                               "mean": _v(means[clone]), "n_cultures": n, "z_value": _v(z[clone]),
+                               "p_adjusted": p, "significant": bool(row and row["significant"]), "status": status})
+            if row and row["significant"] and pd.notna(z[clone]):
+                annotations.append({"x": clones.index(clone), "y": len(labels) - 1,
+                                    "xref": "x", "yref": "y", "text": "●",
+                                    "showarrow": False, "xshift": 24, "yshift": 9,
+                                    "font": {"size": 9, "color": "#111"}, "bgcolor": "rgba(255,255,255,0.8)", "borderpad": 1})
+        custom_rows.append(custom)
+    if not metrics:
+        return {}, values_csv
+    finite_z = [v for row in z_rows for v in row if v is not None]
+    bound = max([abs(v) for v in finite_z] + [1.0])
+    phase = "Exponencial" if config["phase"] == "exp" else "Estacionaria"
+    subtitle = (f" · ● p Holm < {config['alpha']:g} vs {config['control']}" if config["stats_enabled"] else " · sin estadística")
+    # Explicit numeric cell centers avoid ambiguous scientific-notation-like
+    # clone IDs (e.g. 3E8) and preserve category positions on image exports.
+    x_positions, y_positions = list(range(len(clones))), list(range(len(labels)))
+    spec = {"traces": [{"type": "heatmap", "x": x_positions, "y": y_positions, "z": z_rows,
+                         "customdata": custom_rows, "text": [[f"{z:.2f}" if z is not None else "" for z in row] for row in z_rows],
+                         "texttemplate": "%{text}", "textfont": {"size": 12}, "hoverongaps": False,
+                         "hovertemplate": "<b>%{customdata[4]}</b><br>%{customdata[5]}<br>Z: %{z:.3f}<br>Mean: %{customdata[0]:.4g}<br>n cultures: %{customdata[1]}<br>p Holm: %{customdata[2]}<br>%{customdata[3]}<extra></extra>",
+                         "colorscale": [[0, "#2166ac"], [.5, "#f7f7f7"], [1, "#b2182b"]],
+                         "zmin": -bound, "zmax": bound, "zmid": 0, "xgap": 2, "ygap": 2,
+                         "colorbar": {"title": "Z"}}],
+            "layout": {"title": {"text": f"Z por parámetro · {phase}: {config['start']:g}–{config['end']:g} h<br><sup>{subtitle.lstrip(' ·')}</sup>", "font": {"size": 14}},
+                       "height": max(400, len(metrics) * 36 + 140), "margin": {"t": 80, "r": 65, "b": 70, "l": 215},
+                       "xaxis": {"title": "Clona", "type": "linear", "tickmode": "array", "tickvals": x_positions,
+                                 "ticktext": clones, "range": [-.5, len(clones) - .5], "side": "bottom"},
+                       "yaxis": {"type": "linear", "tickmode": "array", "tickvals": y_positions,
+                                 "ticktext": labels, "range": [len(labels) - .5, -.5]}, "annotations": annotations,
+                       "paper_bgcolor": "white", "plot_bgcolor": "#eeeeee", "meta": {"window": config}}}
+    return {"Z_heatmap": spec}, values_csv
+
+
+def make_window_view(start, end, phase="exp", stats_enabled=False, control=None, alpha=.05, kind="bars"):
+    """Recalculate a bar/heatmap view from cached kinetics, without re-uploading."""
+    if not _state:
+        raise RuntimeError("Primero carga y analiza un CSV.")
+    start, end, alpha = float(start), float(end), float(alpha)
+    if phase not in {"exp", "stat"} or kind not in {"bars", "heatmap"}:
+        raise ValueError("Vista o fase desconocida.")
+    if not math.isfinite(alpha) or not 0 < alpha < 1:
+        raise ValueError("α debe estar entre 0 y 1.")
+    if stats_enabled and control not in _state["clones"]:
+        raise ValueError("Selecciona una clona control del archivo cargado.")
+    config = {"start": start, "end": end, "phase": phase, "stats_enabled": bool(stats_enabled),
+              "control": control, "alpha": alpha, "kind": kind, "test": "Welch two-sided",
+              "correction": "Holm", "family": "all displayed parameters and clones" if kind == "heatmap" else "clones within each parameter"}
+    summary = _summarise_window(_state["df"], start, end, _state.get("fluor_set"))
+    metrics = [m for m in _window_metrics(_state["df"], _state.get("fluor_set"))
+               if m[0] in summary and summary[m[0]].notna().any()]
+    comparisons = (_control_comparisons(summary, metrics, _state["clones"], control, alpha, kind)
+                   if stats_enabled else [])
+    notes = ["Un valor por cultivo independiente; media por duración de intervalos completos dentro de la ventana. "
+             "Las barras muestran media ± DE entre cultivos. No se interpolan límites ni se rellenan ausentes."]
+    if not metrics:
+        notes.append("No hay parámetros calculables con intervalos completos en esta ventana.")
+    partial = sum(int(((summary[f"{metric}_coverage_h"] < end - start) & summary[metric].notna()).sum())
+                  for metric, _, _ in metrics)
+    if partial:
+        notes.append(f"{partial} estimaciones por cultivo/parámetro tienen cobertura parcial de la ventana. "
+                     "Revisa las horas cubiertas en el CSV por cultivo antes de interpretar las comparaciones.")
+    if stats_enabled:
+        notes.append(f"Welch bilateral vs {control}; Holm sobre " +
+                     ("todas las comparaciones del heatmap." if kind == "heatmap" else "las clonas de cada parámetro.") +
+                     " * p<0.05; ** p<0.01; *** p<0.001 (p ajustado).")
+        unavailable = sum(r["p_value"] is None for r in comparisons)
+        if unavailable:
+            notes.append(f"{unavailable} comparaciones no calculables: requieren ≥2 cultivos por grupo y variación estimable; "
+                         "consulta la tabla. La ausencia de símbolo no demuestra igualdad.")
+    heatmap_rows = []
+    if kind == "heatmap":
+        plots, heatmap_rows = _window_heatmap(summary, metrics, comparisons, config)
+        notes.append("Z = (media de la clona − media entre clonas) / DE entre medias de clonas (ddof=0), "
+                     "por parámetro. Filas constantes: Z=0; con menos de dos clonas medidas: Z no calculable. "
+                     "Las pruebas usan los valores por cultivo originales, no los Z.")
+    else:
+        plots = _window_bars(summary, metrics, comparisons, config)
+    stat_columns = ["parameter", "label", "clone", "control", "n_clone", "n_control", "difference",
+                    "t_statistic", "p_value", "p_adjusted", "significant", "status", "correction", "family", "family_size"]
+    view = {"config": config, "plots": plots, "notes": notes, "statistics": comparisons,
+            "summary_csv": summary.to_csv(index=False),
+            "statistics_csv": pd.DataFrame(comparisons, columns=stat_columns).to_csv(index=False),
+            "heatmap_csv": pd.DataFrame(heatmap_rows).to_csv(index=False) if heatmap_rows else ""}
+    slot = "heatmap" if kind == "heatmap" else phase
+    _state.setdefault("window_views", {})[slot] = {key: config[key] for key in
+        ["start", "end", "phase", "stats_enabled", "control", "alpha", "kind"]}
+    return view
+
+
+def make_window_view_json(config_json):
+    return make_window_view(**json.loads(str(config_json)))
+
+
 # ── Public entry points ────────────────────────────────────────────────────────
 
 def regenerate_plots(palette_json):
@@ -1358,10 +1629,14 @@ def regenerate_plots(palette_json):
     default   = _palette(clones)
     pal       = {c: custom.get(str(c), default[c]) for c in clones}
     _state["pal"] = pal   # keep custom correlations in sync
+    views = {slot: make_window_view(**config) for slot, config in
+             list(_state.get("window_views", {}).items())}
     return {
         "scatter":      _scatter_data(df_kin, clones, pal, fluor_set, show_postfeed),
         "lines":        _lines_data(df_kin, clones, pal, fluor_set, show_postfeed),
-        "bars":         _bars_data(summary, clones, pal, fluor_set),
+        "bars":         views["exp"]["plots"] if "exp" in views else _bars_data(summary, clones, pal, fluor_set),
+        "stationary":   views["stat"]["plots"] if "stat" in views else {},
+        "heatmap":      views["heatmap"]["plots"] if "heatmap" in views else {},
         "correlations": _correlations_data(df_kin, clones, pal),
     }
 
@@ -1487,7 +1762,12 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
     lines   = _lines_data(df_kin, clones, pal, fluor_set, show_postfeed)
 
     cb("Building bar charts…", 68)
-    bars    = _bars_data(summary, clones, pal, fluor_set)
+    exp_view = make_window_view(exp_phase_start, exp_phase_end)
+    stat_start = exp_phase_end
+    stat_end = max(float(df["t_hr"].max()), stat_start + 24)
+    stat_view = make_window_view(stat_start, stat_end, phase="stat")
+    heatmap_view = make_window_view(exp_phase_start, exp_phase_end, kind="heatmap")
+    bars = exp_view["plots"]
 
     cb("Building correlation charts…", 84)
     corr    = _correlations_data(df_kin, clones, pal)
@@ -1533,10 +1813,13 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
         "avail_cols":    avail_cols,
         "processed_csv": df_kin.to_csv(index=False),
         "summary_csv":   summary.to_csv(index=False),
+        "window_views": {"exp": exp_view, "stat": stat_view, "heatmap": heatmap_view},
         "plots": {
             "scatter":      scatter,
             "lines":        lines,
             "bars":         bars,
+            "stationary":   stat_view["plots"],
+            "heatmap":      heatmap_view["plots"],
             "correlations": corr,
         },
     }

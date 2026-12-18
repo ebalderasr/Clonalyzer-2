@@ -1713,3 +1713,14 @@ body {
   align-items: end;
 }
 .chart-editor summary { cursor: pointer; }
+.window-controls { padding: 22px 0; border-bottom: 1px solid #e0e3e7; margin-bottom: 20px; }
+.window-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; }
+.window-fields > label { font-size: 13px; display: grid; gap: 5px; }
+.window-fields input[type=number] { max-width: 150px; }
+.window-fields .window-stats-toggle { display: flex; align-items: center; gap: 8px; padding: 7px 0; }
+.window-notes { color: #555; padding-left: 20px; margin: 10px 0; }
+.window-comparisons summary { cursor: pointer; font-size: 13px; }
+.window-comparisons td { white-space: nowrap; }
+.view-stale { opacity: .45; pointer-events: none; }
+.palette-swatches { display: flex; flex-wrap: wrap; gap: 4px; }
+.palette-swatches span { display: block; width: 22px; height: 22px; border-radius: 4px; border: 1px solid #0002; }
