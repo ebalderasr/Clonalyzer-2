@@ -1724,3 +1724,7 @@ body {
 .view-stale { opacity: .45; pointer-events: none; }
 .palette-swatches { display: flex; flex-wrap: wrap; gap: 4px; }
 .palette-swatches span { display: block; width: 22px; height: 22px; border-radius: 4px; border: 1px solid #0002; }
+.cytometry-options > summary { cursor: pointer; }
+.cytometry-options > summary #cytometry-status { margin-left: 12px; font-weight: 400; }
+#cytometry-channels { border: 0; padding: 0; margin: 0; }
+#feed-start-hr { max-width: 260px; }

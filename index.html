@@ -25,7 +25,7 @@
   <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
-  <link rel="stylesheet" href="style.css?v=20261218-4" />
+  <link rel="stylesheet" href="style.css?v=20261218-5" />
 </head>
 
 <body>
@@ -259,33 +259,6 @@
         <div class="settings-group-title">File format</div>
         <p class="settings-group-context">Column names are detected in the first or second row.
           Comma, semicolon and tab separators are accepted. Missing measurements stay empty.</p>
-        <label for="volume-basis">Vol_mL is recorded</label>
-        <select id="volume-basis" class="form-select form-select-sm">
-          <option value="after">After withdrawing the sample</option>
-          <option value="before">Before withdrawing the sample</option>
-        </select>
-        <p class="small text-muted mt-2">Used in fed-batch with Vol_Removed_mL (mL removed at that row).
-          This corrects sampling losses in mass balances.</p>
-      </div>
-
-      <!-- ③ Kinetics window -->
-      <div class="settings-group">
-        <div class="settings-group-title">Kinetics window</div>
-        <p class="settings-group-context">
-          Define the time interval of <strong>exponential growth</strong>. Only data points within this range are used to estimate μ and specific consumption/production rates (q).
-        </p>
-        <div class="md-settings-row" style="margin-bottom:0;">
-          <label for="exp-phase-start">Start:</label>
-          <input id="exp-phase-start"
-                 type="number" class="form-control form-control-sm"
-                 value="0" min="0" max="9999" step="1" />
-          <span style="font-size:13px;color:var(--md-text-secondary);">h &nbsp;→&nbsp;</span>
-          <label for="exp-phase-end">End:</label>
-          <input id="exp-phase-end"
-                 type="number" class="form-control form-control-sm"
-                 value="96" min="1" max="9999" step="1" />
-          <span style="font-size:13px;color:var(--md-text-secondary);">h</span>
-        </div>
       </div>
 
       <!-- ④ Culture mode -->
@@ -339,13 +312,37 @@
         </div>
       </div>
 
-      <!-- ⑤ Flow cytometry channels -->
-      <div class="settings-group">
-        <div class="settings-group-title">Flow cytometry channels</div>
-        <p class="settings-group-context">
-          Optional <strong>flow cytometry</strong> data. Enable only the channels present in your CSV file.
-          If your experiment did not include flow cytometry, uncheck all channels to avoid read errors.
-        </p>
+      <!-- Fed-batch correction settings -->
+      <div id="fedbatch-settings" class="settings-group d-none">
+        <div class="settings-group-title">Inicio de alimentación</div>
+        <label for="feed-start-hr" class="small">Primera alimentación (h)</label>
+        <input id="feed-start-hr" type="number" class="form-control form-control-sm"
+               min="0" step="any" placeholder="Automático desde el CSV" disabled />
+        <p class="settings-group-context mt-2">Deja vacío para detectar la primera muestra
+          <code>is_post_feed = TRUE</code> de cada cultivo, o indica una hora común para todos.
+          Antes del inicio se usan concentraciones; después, balances de masa.
+          Conserva las muestras pre/post del CSV para distinguir alimentación de metabolismo.</p>
+        <label for="volume-basis">Vol_mL is recorded</label>
+        <select id="volume-basis" class="form-select form-select-sm">
+          <option value="after">After withdrawing the sample</option>
+          <option value="before">Before withdrawing the sample</option>
+        </select>
+        <p class="small text-muted mt-2">Used in fed-batch with Vol_Removed_mL (mL removed at that row).
+          This corrects sampling losses in mass balances.</p>
+      </div>
+
+      <!-- Optional flow cytometry: collapsed and disabled by default -->
+      <details id="cytometry-options" class="settings-group cytometry-options">
+        <summary class="settings-group-title">Citometría de flujo
+          <span id="cytometry-status" class="small text-muted">Desactivada</span>
+        </summary>
+        <label class="d-flex align-items-center gap-2 mt-3 mb-2" for="process-cytometry">
+          <input id="process-cytometry" type="checkbox" class="form-check-input" />
+          Procesar datos de citometría
+        </label>
+        <p class="settings-group-context">Activa esta opción para seleccionar los canales del CSV.
+          Si está desactivada, se omiten las columnas de citometría y sus cálculos.</p>
+        <fieldset id="cytometry-channels" class="d-none" disabled>
         <div class="fluor-grid">
           <div class="fluor-row">
             <input class="form-check-input fluor-check" type="checkbox" id="fluor-gfp" checked />
@@ -380,7 +377,8 @@
             </div>
           </div>
         </div>
-      </div>
+        </fieldset>
+      </details>
 
       <!-- ⑥ Analyze button -->
       <div class="analyze-row">
@@ -1006,7 +1004,9 @@
             <li><strong>Stationary phase</strong> — all other timepoints</li>
           </ul>
           <p>
-            Both limits are set in the upload form before running the analysis.
+            Initial row labels use the default 0–96 h window. Summary windows are
+            changed in the exponential and stationary bar tabs after analysis.
+            The feeding onset is configured separately and determines the balance method.
             The exponential-phase summary statistics (bar-chart tab) are computed as the
             duration-weighted mean of complete biological intervals inside the window,
             separately per replicate. Growth summaries use interval μ and exclude feed
@@ -1099,7 +1099,9 @@
               <strong>Lote alimentado</strong> — use when the culture received one or
               more bolus feeds. Requires <code>Vol_mL</code> and <code>is_post_feed</code>
               in the CSV. The engine detects the first feed event automatically per
-              Clone × Replicate and switches methods at that point.
+              Clone × Replicate, or uses the manual onset provided in the Fed-batch settings.
+              An interval containing an unmeasured manual onset is excluded; the hour alone
+              cannot separate added nutrients from biological consumption.
             </li>
           </ul>
 
@@ -1116,6 +1118,6 @@
   <!-- Bootstrap JS -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <!-- App -->
-  <script src="app.js?v=20261218-4"></script>
+  <script src="app.js?v=20261218-5"></script>
 </body>
 </html>

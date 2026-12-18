@@ -321,7 +321,7 @@ def _std0(x):
 
 # ── Loader ─────────────────────────────────────────────────────────────────────
 
-def _load(csv_text: str, skip_first_row=None) -> pd.DataFrame:
+def _load(csv_text: str, skip_first_row=None, fluor_set=None) -> pd.DataFrame:
     """Detect the delimiter and canonical header; never impute measurements.
 
     skip_first_row is retained for callers of the original API. A recognized
@@ -349,6 +349,10 @@ def _load(csv_text: str, skip_first_row=None) -> pd.DataFrame:
                          "Con decimales de coma, usa punto y coma como separador.") from exc
     df.columns = names
     original_cols = set(names)
+    if fluor_set is not None:
+        enabled_columns = {col for mean, _, label in FLUOR_CHANNELS if label in fluor_set
+                           for col in [mean, mean.replace("_mean", "_std")]}
+        df = df.drop(columns=[col for col in OPTIONAL_COLS if col in df and col not in enabled_columns])
     df = df.apply(lambda s: s.str.strip()).replace("", np.nan).dropna(how="all")
     if df.empty:
         raise ValueError("El CSV no contiene mediciones.")
@@ -420,7 +424,7 @@ def _load(csv_text: str, skip_first_row=None) -> pd.DataFrame:
 
 def _compute(df: pd.DataFrame, exp_start: float, exp_end: float,
              use_volume: bool = True, fluor_set=None,
-             volume_after_sampling: bool = True) -> pd.DataFrame:
+             volume_after_sampling: bool = True, feed_start_hr=None) -> pd.DataFrame:
     """
     Compute kinetic and metabolic parameters for every consecutive interval
     within each Clone × Rep group.
@@ -460,6 +464,11 @@ def _compute(df: pd.DataFrame, exp_start: float, exp_end: float,
     # has_vol_global: fed-batch mode requested AND Vol_mL is present.
     # Per-interval use_mass_balance flag is set inside the group loop.
     has_vol_global = (VOL_COL in df.columns) and bool(use_volume)
+    manual_feed_start = None
+    if has_vol_global and feed_start_hr is not None:
+        manual_feed_start = float(feed_start_hr)
+        if not math.isfinite(manual_feed_start) or manual_feed_start < 0:
+            raise ValueError("El inicio de alimentación debe ser una hora finita ≥ 0.")
     active_fluor = _active_fluor(df, fluor_set)
 
     out_cols = [INTERVAL_START, INTERVAL_DT, MU, QGLC, QLAC, QGLC_PMOL, QLAC_PMOL, QP,
@@ -472,7 +481,7 @@ def _compute(df: pd.DataFrame, exp_start: float, exp_end: float,
         df[col] = np.nan
     df["calculation_basis"] = "no_interval"
 
-    for (_, _rep), grp in df.groupby(["Clone","Rep"], sort=False):
+    for (clone, _rep), grp in df.groupby(["Clone","Rep"], sort=False):
         idx = grp.index.tolist()
         ivcd_cum = itvc_cum = 0.0
         df.at[idx[0], IVCD_CUM] = 0.0
@@ -488,6 +497,12 @@ def _compute(df: pd.DataFrame, exp_start: float, exp_end: float,
             post_feed = grp[grp[FEED_COL] == True]
             if not post_feed.empty:
                 t_first_feed = float(post_feed["t_hr"].min())
+            if manual_feed_start is not None:
+                if manual_feed_start > t_first_feed:
+                    raise ValueError(f"El inicio de alimentación indicado ({manual_feed_start:g} h) "
+                                     f"es posterior a una muestra post-feed de {clone}, réplica {_rep} "
+                                     f"({t_first_feed:g} h). Revisa la hora o las marcas del CSV.")
+                t_first_feed = manual_feed_start
 
         for k in range(1, len(idx)):
             ip, ic = idx[k-1], idx[k]
@@ -505,6 +520,19 @@ def _compute(df: pd.DataFrame, exp_start: float, exp_end: float,
                 continue
             df.at[ic, INTERVAL_START] = rp["t_hr"]
             df.at[ic, INTERVAL_DT] = dt
+
+            # An onset without a measured post-feed endpoint mixes feed input
+            # with biological activity. Do not infer metabolism across that jump.
+            if manual_feed_start is not None and (
+                rp["t_hr"] < manual_feed_start < rc["t_hr"] or
+                (rp["t_hr"] == manual_feed_start and not rp[FEED_COL])
+            ):
+                df.at[ic, "calculation_basis"] = "feed_boundary_excluded"
+                ivcd_cum = itvc_cum = np.nan
+                df.at[ic, IVCD_CUM] = np.nan
+                if has_vol_global:
+                    df.at[ic, ITVC_CUM] = np.nan
+                continue
 
             v1, v2 = rp["VCD"], rc["VCD"]
 
@@ -1719,7 +1747,7 @@ def regenerate_plots(palette_json):
 
 def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
                  skip_first_row=None, progress_cb=None, use_volume=True,
-                 fluor_channels=None, volume_after_sampling=True):
+                 fluor_channels=None, volume_after_sampling=True, feed_start_hr=None):
     """
     Main function called from JavaScript via Pyodide.
 
@@ -1733,7 +1761,13 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
     fluor_channels : str or None
         Comma-separated list of fluorescence channel labels to include,
         e.g. "GFP,TMRM". None (default) means all channels with data are
-        included. An empty string means no fluorescence channels are shown.
+        included (legacy Python API). An empty string excludes cytometry columns
+        before validation and calculation. The browser defaults to cytometry off.
+    feed_start_hr : float or None
+        Optional manual feeding onset, used only in fed-batch mode; None detects
+        the first post-feed measurement separately per culture. Volumes and feed
+        markers are still required. Intervals crossing an unmeasured onset are
+        excluded. This parameter does not set a growth-phase summary window.
 
     Returns a dict with keys:
         info           – dataset metadata (includes 'scenario', 'active_fluor')
@@ -1761,7 +1795,13 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
     if not (math.isfinite(exp_phase_start) and math.isfinite(exp_phase_end)
             and 0 <= exp_phase_start < exp_phase_end):
         raise ValueError("La ventana exponencial requiere 0 ≤ inicio < fin, en horas.")
-    df = _load(csv_text, skip_first_row)
+    if not use_volume:
+        feed_start_hr = None
+    elif feed_start_hr is not None:
+        feed_start_hr = float(feed_start_hr)
+        if not math.isfinite(feed_start_hr) or feed_start_hr < 0:
+            raise ValueError("El inicio de alimentación debe ser una hora finita ≥ 0.")
+    df = _load(csv_text, skip_first_row, fluor_set=fluor_set)
     warnings = list(df.attrs.get("warnings", []))
     has_feed = bool(df[FEED_COL].any())
 
@@ -1771,6 +1811,10 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
     has_feed_col = bool(df.attrs.get("has_feed_col", FEED_COL in df.columns))
     has_true_postfeed = bool(df.attrs.get("has_true_postfeed", False))
     use_fedbatch_effective = bool(use_volume) and has_vol_col and has_feed_col and has_true_postfeed
+    if feed_start_hr is not None and not use_fedbatch_effective:
+        raise ValueError("Para aplicar un inicio manual de alimentación se requieren Vol_mL "
+                         "y muestras post-feed identificadas con is_post_feed. La hora no sustituye "
+                         "las mediciones pre/post necesarias para separar alimento y metabolismo.")
 
     if bool(use_volume):
         missing_reqs = []
@@ -1808,7 +1852,16 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
     cb("Computing kinetics…", 20)
     df_kin  = _compute(df, float(exp_phase_start), float(exp_phase_end),
                        use_volume=use_fedbatch_effective, fluor_set=fluor_set,
-                       volume_after_sampling=bool(volume_after_sampling))
+                       volume_after_sampling=bool(volume_after_sampling), feed_start_hr=feed_start_hr)
+    if use_fedbatch_effective:
+        warnings.append(f"Inicio de alimentación manual: {feed_start_hr:g} h (todos los cultivos)."
+                        if feed_start_hr is not None else
+                        "Inicio de alimentación detectado por cultivo desde la primera muestra is_post_feed = TRUE.")
+    excluded_boundaries = int((df_kin["calculation_basis"] == "feed_boundary_excluded").sum())
+    if excluded_boundaries:
+        warnings.append(f"{excluded_boundaries} intervalos excluidos por contener el inicio manual de alimentación "
+                        "sin una muestra post-feed en ese límite. Sus tasas e integrales acumuladas quedan desconocidas; "
+                        "se calculan las tasas de los intervalos posteriores medidos.")
     df_kin  = _add_carbon_metrics(df_kin)
     summary = _summarise(df_kin, fluor_set=fluor_set)
     if not df_kin["in_exp_window"].any():
@@ -1865,6 +1918,8 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
     all_labels   = [lbl for _, _, lbl in FLUOR_CHANNELS]
     enabled_fluor = [lbl for lbl in all_labels
                      if fluor_set is None or lbl in fluor_set]
+    if fluor_set and not active_fluor:
+        warnings.append("Se activó citometría, pero no hay mediciones en los canales seleccionados.")
 
     return {
         "info": {
@@ -1876,6 +1931,9 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
             "palette":       {str(c): pal[c] for c in clones},
             "active_fluor":  active_fluor,   # channels with data
             "enabled_fluor": enabled_fluor,  # channels enabled in UI
+            "cytometry_requested": bool(enabled_fluor),
+            "feed_start_source": "manual" if feed_start_hr is not None else "csv" if use_fedbatch_effective else "not_applicable",
+            "feed_start_hr": feed_start_hr,
             "requested_mode": requested_mode,
             "effective_mode": "fedbatch" if use_fedbatch_effective else "batch",
             "mode_warnings": mode_warnings,

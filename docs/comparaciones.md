@@ -2,6 +2,25 @@
 
 ## Uso
 
+La carga inicial no pide una fase exponencial. Las ventanas de resumen se eligen
+en sus pestañas de barras (inicialmente 0–96 h para exponencial). El inicio de
+alimentación es otro ajuste, exclusivo de Fed-batch: vacío usa las marcas
+`is_post_feed` de cada cultivo; una hora manual se aplica a todos los cultivos.
+Ese ajuste determina cuándo cambian los balances de concentración a masa,
+independientemente de las ventanas de resumen.
+
+La citometría empieza plegada y desactivada. Al activarla se seleccionan canales;
+cerrar el panel conserva la selección. Desactivarla excluye sus columnas de la
+validación numérica y del cálculo, incluidas las correlaciones. Los canales no
+seleccionados también se omiten. Una selección activa sin canales se debe corregir
+o desactivar antes del análisis.
+
+Una hora manual de alimentación no sustituye mediciones pre/post ni volúmenes.
+Si contradice una muestra post-feed anterior, el análisis lo indica. Si cae dentro
+de un intervalo sin una muestra posterior al alimento en ese límite, no se atribuye
+ese cambio al metabolismo: el intervalo se excluye y las integrales acumuladas
+quedan desconocidas. Las tasas de intervalos posteriores medidos siguen disponibles.
+
 Después de analizar el CSV aparecen tres pestañas:
 
 - **Barras exponencial:** parámetros de la ventana exponencial, con inicio y fin editables.

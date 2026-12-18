@@ -156,7 +156,6 @@ let elInitBar, elInitMsg, elInitSection;
 let elUploadSection, elDropZone, elFileInput, elAnalyzeBtn, elAnalyzeHint;
 let elProcessSection, elProcessBar, elProcessMsg;
 let elResultsSection;
-let elExpPhaseStartInput, elExpPhaseInput;
 let elFluorGFP, elFluorTMRM, elFluorBODIPY, elFluorCellROX;
 
 // ── Plotly config used for all interactive charts ──────────────────────────────
@@ -182,8 +181,6 @@ document.addEventListener("DOMContentLoaded", () => {
     elProcessBar     = document.getElementById("process-bar");
     elProcessMsg     = document.getElementById("process-msg");
     elResultsSection     = document.getElementById("results-section");
-    elExpPhaseStartInput = document.getElementById("exp-phase-start");
-    elExpPhaseInput      = document.getElementById("exp-phase-end");
     elFluorGFP           = document.getElementById("fluor-gfp");
 
     // Culture mode radio cards — update visual selection state on change
@@ -191,11 +188,16 @@ document.addEventListener("DOMContentLoaded", () => {
         radio.addEventListener("change", () => {
             document.querySelectorAll(".culture-mode-card").forEach(card => card.classList.remove("selected"));
             radio.closest(".culture-mode-card").classList.add("selected");
+            updateFedbatchSettings();
         });
     });
     elFluorTMRM          = document.getElementById("fluor-tmrm");
     elFluorBODIPY        = document.getElementById("fluor-bodipy");
     elFluorCellROX       = document.getElementById("fluor-cellrox");
+    document.getElementById("process-cytometry").addEventListener("change", updateCytometrySettings);
+    document.querySelectorAll(".fluor-check").forEach(input => input.addEventListener("change", updateCytometrySettings));
+    updateFedbatchSettings();
+    updateCytometrySettings();
 
     elAnalyzeBtn.addEventListener("click", () => {
         if (selectedFile) handleFile(selectedFile);
@@ -205,6 +207,23 @@ document.addEventListener("DOMContentLoaded", () => {
     setupTabResizeListener();
     initPyodide();
 });
+
+function updateFedbatchSettings() {
+    const fedbatch = document.getElementById("mode-fedbatch").checked;
+    const settings = document.getElementById("fedbatch-settings");
+    settings.classList.toggle("d-none", !fedbatch);
+    settings.querySelectorAll("input, select").forEach(input => { input.disabled = !fedbatch; });
+}
+
+function updateCytometrySettings() {
+    const enabled = document.getElementById("process-cytometry").checked;
+    const channels = document.getElementById("cytometry-channels");
+    channels.disabled = !enabled;
+    channels.classList.toggle("d-none", !enabled);
+    const count = document.querySelectorAll(".fluor-check:checked").length;
+    document.getElementById("cytometry-status").textContent = enabled
+        ? `Activada · ${count} ${count === 1 ? "canal" : "canales"}` : "Desactivada";
+}
 
 // ── Pyodide initialization ─────────────────────────────────────────────────────
 async function initPyodide() {
@@ -363,35 +382,35 @@ async function handleFile(file) {
         hide(document.getElementById("analysis-error"));
         await ensurePlotly();
         const csvText       = await file.text();
-        const expPhaseStart = Number(elExpPhaseStartInput.value);
-        const expPhaseEnd   = Number(elExpPhaseInput.value);
-        if (!elExpPhaseStartInput.value || !elExpPhaseInput.value ||
-            !Number.isFinite(expPhaseStart) || !Number.isFinite(expPhaseEnd) ||
-            expPhaseStart < 0 || expPhaseEnd <= expPhaseStart) {
-            throw new Error("La ventana exponencial requiere 0 ≤ inicio < fin, en horas.");
-        }
         const selectedMode  = document.querySelector('input[name="culture-mode"]:checked')?.value ?? "batch";
         const useVolume     = selectedMode === "fedbatch";
+        const rawFeedStart = useVolume ? document.getElementById("feed-start-hr").value.trim() : "";
+        const feedStart = rawFeedStart === "" ? null : Number(rawFeedStart);
+        if (feedStart !== null && (!Number.isFinite(feedStart) || feedStart < 0)) {
+            throw new Error("El inicio de alimentación debe ser una hora finita ≥ 0.");
+        }
 
         // Build comma-separated list of enabled fluorescence channels
         const fluorParts = [];
-        if (elFluorGFP?.checked)     fluorParts.push("GFP");
-        if (elFluorTMRM?.checked)    fluorParts.push("TMRM");
-        if (elFluorBODIPY?.checked)  fluorParts.push("BODIPY");
-        if (elFluorCellROX?.checked) fluorParts.push("CellROX");
+        const processCytometry = document.getElementById("process-cytometry").checked;
+        if (processCytometry) {
+            if (elFluorGFP?.checked)     fluorParts.push("GFP");
+            if (elFluorTMRM?.checked)    fluorParts.push("TMRM");
+            if (elFluorBODIPY?.checked)  fluorParts.push("BODIPY");
+            if (elFluorCellROX?.checked) fluorParts.push("CellROX");
+            if (!fluorParts.length) throw new Error("Selecciona al menos un canal de citometría o desactiva su procesamiento.");
+        }
         const fluorChannels = fluorParts.length ? fluorParts.join(",") : "";
 
         pyodide.globals.set("_progress_cb",    (msg, pct) => setProcessProgress(msg, pct));
         pyodide.globals.set("_csv_text",        csvText);
-        pyodide.globals.set("_exp_start",       expPhaseStart);
-        pyodide.globals.set("_exp_end",         expPhaseEnd);
-        pyodide.globals.set("_skip_first_row",  null);
+        pyodide.globals.set("_feed_start_hr",   feedStart);
         pyodide.globals.set("_volume_after_sampling", document.getElementById("volume-basis").value === "after");
         pyodide.globals.set("_use_volume",      useVolume);
         pyodide.globals.set("_fluor_channels",  fluorChannels);
 
         const pyResult = await pyodide.runPythonAsync(
-            `run_analysis(_csv_text, _exp_start, _exp_end, _skip_first_row, _progress_cb, _use_volume, _fluor_channels, _volume_after_sampling)`
+            `run_analysis(_csv_text, progress_cb=_progress_cb, use_volume=_use_volume, fluor_channels=_fluor_channels, volume_after_sampling=_volume_after_sampling, feed_start_hr=_feed_start_hr)`
         );
 
         results = deepConvert(pyResult);

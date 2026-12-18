@@ -53,25 +53,29 @@ Drag your CSV onto the drop zone or click to browse. The app accepts European de
 
 <br>
 
-**Step 2 — Set the exponential phase window**
+**Step 2 — Choose culture mode and feeding onset**
 
-Define the start and end time (h) of the exponential growth phase. Rates are labeled by phase; exponential summaries use complete intervals inside this window. Default: 0–96 h.
-
-<img src="Fig/step2.png" alt="Step 2 – Set kinetics window" width="700"/>
+Select **Batch** for concentration-based calculations or **Fed-batch** for the hybrid mass-balance approach.
+Only Fed-batch displays the feeding settings: leave the first-feeding hour blank to detect it from
+`is_post_feed` separately for each culture, or enter a common hour manually. Volume recording
+convention is also configured here. The onset is independent of growth-phase summary windows.
 
 <br>
 
-**Step 3 — Choose your culture mode**
+**Step 3 — Optionally enable cytometry**
 
-Select **Lote** (batch) for concentration-based calculations, or **Lote alimentado** (fed-batch) to enable the hybrid mass-balance approach that automatically switches from concentration-based to mass-balance at the first feed event.
-
-<img src="Fig/step3.png" alt="Step 3 – Choose culture mode" width="700"/>
+The cytometry selector starts collapsed, with processing off. Enable it and choose the channels to
+include. Disabled or unselected channels are excluded before numeric validation and do not contribute
+plots, correlations or summaries. The selected channels are retained when collapsing the selector.
 
 <br>
 
 **Step 4 — Analyze and explore**
 
 Click **Analyze data**. In seconds you get six families of interactive charts — scatter, mean ± SD, exponential and stationary bars, Z-score heatmaps, and pairwise correlations. Download everything as a ZIP or generate a compact PDF report for your lab notebook.
+
+Choose the exponential and stationary summary windows inside their bar tabs after analysis.
+The initial exponential window is 0–96 h; changing a bar window does not change the feeding correction.
 
 <img src="Fig/step4.png" alt="Step 4 – Results and charts" width="700"/>
 
@@ -230,6 +234,9 @@ Process variables (`OsM`, `pH`, `O2`, `CO2`) are also available in the time-seri
 ---
 
 ## Calculation and plotting improvements
+
+- **Compact upload settings:** cytometry is collapsed and opt-in; growth-phase windows are configured in bar tabs. Only Fed-batch shows feeding onset and volume convention.
+- **Automatic or manual feeding onset:** a manual hour cannot be later than a recorded post-feed sample, and still requires pre/post measurements and volumes. Intervals containing an unmeasured onset are excluded rather than interpreting feed input as metabolism; subsequent specific rates remain available and incomplete cumulative integrals stay unknown.
 
 - **Exponential and stationary bars:** independent editable windows recalculate automatically from the loaded data. Optional Welch tests compare independent cultures against a selected clone control, with Holm correction and downloadable p-value tables.
 - **Z-score heatmap:** standardized clone means per parameter, following the selected phase window; optional significance dots use tests on culture-level values and Holm correction across the heatmap.
