@@ -235,10 +235,13 @@ Process variables (`OsM`, `pH`, `O2`, `CO2`) are also available in the time-seri
 
 ## Calculation and plotting improvements
 
+See the [change log](CHANGELOG.md) for the consolidated history, validation and implementation commits.
+
 - **Compact upload settings:** cytometry is collapsed and opt-in; growth-phase windows are configured in bar tabs. Only Fed-batch shows feeding onset and volume convention.
 - **Automatic or manual feeding onset:** a manual hour cannot be later than a recorded post-feed sample, and still requires pre/post measurements and volumes. Intervals containing an unmeasured onset are excluded rather than interpreting feed input as metabolism; subsequent specific rates remain available and incomplete cumulative integrals stay unknown.
 
 - **Exponential and stationary bars:** independent editable windows recalculate automatically from the loaded data. Optional Welch tests compare independent cultures against a selected clone control, with Holm correction and downloadable p-value tables.
+- **Shared comparison settings:** selecting a control, enabling statistics or changing α in any comparison tab updates all three. The control is displayed first across plots and legends while clone colors are preserved. The dataset summary cards have been removed.
 - **Z-score heatmap:** standardized clone means per parameter, following the selected phase window; optional significance dots use tests on culture-level values and Holm correction across the heatmap.
 - **Prism palettes:** automatic clone colors from eight ggprism schemes, plus individual color overrides. Windows and statistical settings survive palette changes.
 - [Window comparisons, statistical methods, palettes and exports](docs/comparaciones.md) are documented in detail.
@@ -264,7 +267,11 @@ node --check app.js
 ```
 
 The tests check unit conversions, sampling without metabolism, feed dilution exclusion,
-unequal interval durations, incomplete windows, missing measurements and CSV validation.
+unequal interval durations, incomplete windows, missing measurements, CSV validation,
+shared comparison settings, numeric positions for significance marks, cytometry selection
+and automatic/manual feeding onset.
+The five function-based tests in `tests/test_clonalyzer.py` additionally require pytest;
+with pytest installed, `python -m pytest -q` runs both suites.
 See [the project review](docs/revision.md) for findings and remaining work.
 
 ---
