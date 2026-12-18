@@ -15,11 +15,19 @@ mediciones en los límites. Una ventana sin intervalos válidos muestra un mensa
 y no inventa parámetros. Los nombres de las fases son etiquetas elegidas por el
 usuario, no una detección automática de fase fisiológica.
 
-La casilla de estadística está **desactivada por defecto** en cada pestaña.
+La casilla de estadística está **desactivada por defecto**.
 Al activarla se puede elegir cualquier clona del archivo como control y α=0.05,
-0.01 o 0.001. Cada pestaña mantiene su propio control y configuración estadística.
+0.01 o 0.001. **Control, activación de estadística y α se comparten entre las tres
+pestañas:** modificarlos en una actualiza todas. Las ventanas exponencial y
+estacionaria conservan sus límites independientes.
+El control aparece siempre primero en barras, heatmap, series temporales,
+leyendas y comparaciones personalizadas. Las demás clonas conservan su orden
+relativo original. Elegir otro control conserva los colores asignados a cada
+clona; aplicar una paleta asigna los colores según el orden actual.
 Los cambios inválidos quedan señalados y bloquean la exportación hasta corregirlos,
 para evitar descargar resultados de una configuración anterior.
+El recálculo compartido es atómico: si una ventana es inválida, las tres vistas
+se señalan como pendientes y mantienen sus resultados anteriores hasta corregirla.
 
 ## Unidad de análisis y prueba
 
@@ -49,6 +57,10 @@ familia, conservando p ausente en la salida. Se utiliza `p ajustado < α` para
 marcar significancia. Referencia: [Holm en multipletests](https://www.statsmodels.org/stable/generated/statsmodels.stats.multitest.multipletests.html).
 
 Las barras usan asteriscos (* <0.05, ** <0.01, *** <0.001), después de ajustar p.
+Las barras, réplicas y asteriscos usan posiciones numéricas explícitas con los
+nombres de las clonas como etiquetas. Esto evita que identificadores como `3E8`
+se interpreten como coordenadas numéricas y rompan la visualización al activar
+estadística. Las réplicas se desplazan ligeramente en horizontal para distinguirlas.
 El heatmap usa un punto discreto. La tabla incluye p original, p ajustado,
 tamaños de grupo y diferencia de medias. Una celda sin símbolo puede ser no
 significativa o no calculable; no constituye una prueba de igualdad.
@@ -90,4 +102,4 @@ El ZIP conserva las figuras de ambas fases y el heatmap, junto con:
 - Ventanas, controles, α, método y notas en JSON.
 
 Las nuevas figuras también aparecen en el selector del informe PDF.
-Cambiar de paleta conserva las ventanas, los controles y las pruebas activadas.
+Cambiar de paleta conserva las ventanas, el control compartido y las pruebas activadas.

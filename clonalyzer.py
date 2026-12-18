@@ -843,6 +843,7 @@ def _scatter_data(df, clones, pal, fluor_set=None, show_postfeed=True):
                         "mode": "markers",
                         "type": "scatter",
                         "marker": {"color": pal[c], "size": 8, "opacity": 1.0},
+                        "meta": {"clone": c},
                         "legendgroup": str(c),
                         "showlegend":  True,
                         "hovertemplate": (
@@ -871,6 +872,7 @@ def _scatter_data(df, clones, pal, fluor_set=None, show_postfeed=True):
                                 "symbol":  "circle-open",
                                 "opacity": 1.0,
                             },
+                            "meta": {"clone": c},
                             "legendgroup": str(c),
                             "showlegend":  False,
                             "hovertemplate": (
@@ -931,6 +933,7 @@ def _lines_data(df, clones, pal, fluor_set=None, show_postfeed=True):
                     "line":        {"color": pal[c], "width": 1.8},
                     "marker":      {"color": pal[c], "size": 6},
                     "connectgaps": False,
+                    "meta": {"clone": c},
                     "legendgroup": str(c),
                     "showlegend":  True,
                     "hovertemplate": (
@@ -957,6 +960,7 @@ def _lines_data(df, clones, pal, fluor_set=None, show_postfeed=True):
                             "symbol":  "circle-open",
                             "opacity": 1.0,
                         },
+                        "meta": {"clone": c},
                         "legendgroup": str(c),
                         "showlegend":  False,
                         "hovertemplate": (
@@ -1008,6 +1012,7 @@ def _bars_data(summary, clones, pal, fluor_set=None):
                 "name":        str(c),
                 "marker":      {"color": pal[c], "opacity": 1.0},
                 "showlegend":  True,
+                "meta": {"clone": c},
                 "legendgroup": str(c),
                 "hovertemplate": (
                     f"<b>{c}</b><br>Mean: %{{y:.4g}}<extra></extra>"
@@ -1026,6 +1031,7 @@ def _bars_data(summary, clones, pal, fluor_set=None):
                         "line":  {"color": "white", "width": 1.5},
                     },
                     "showlegend":  False,
+                    "meta": {"clone": c},
                     "legendgroup": str(c),
                     "hovertemplate": (
                         f"<b>{c}</b><br>Replicate: %{{y:.4g}}<extra></extra>"
@@ -1106,6 +1112,7 @@ def _make_corr_data(df, xcol, ycol, xlabel, ylabel, clones, pal):
                     "size":   8,
                     "opacity": 1.0,
                 },
+                "meta": {"clone": clone},
                 "legendgroup": grp_key,
                 "showlegend":  True,
                 "hovertemplate": (
@@ -1126,6 +1133,7 @@ def _make_corr_data(df, xcol, ycol, xlabel, ylabel, clones, pal):
                     "mode": "lines",
                     "type": "scatter",
                     "line": {"color": pal[clone], "dash": dash, "width": 1.8},
+                    "meta": {"clone": clone},
                     "legendgroup": grp_key,
                     "showlegend":  True,
                     "hoverinfo":   "skip",
@@ -1260,6 +1268,7 @@ def make_multi_axis_timeseries(clone, cols_json, ranges_json="[]"):
                     "width": 4,
                 },
                 "name": name,
+                "meta": {"clone": clone_name},
                 "mode": "lines+markers",
                 "type": "scatter",
                 "line": {
@@ -1444,25 +1453,38 @@ def _window_bars(summary, metrics, comparisons, config):
         layout["yaxis"]["title"] = label
         layout["title"] = {"text": f"{phase}: {config['start']:g}–{config['end']:g} h", "font": {"size": 13}}
         layout["margin"]["t"] = 55
-        layout["meta"] = {"window": config, "parameter": metric}
+        layout["meta"] = {"window": config, "parameter": metric, "clone_axis": True}
+        # Numeric centers keep significance labels and scientific-notation-like
+        # clone IDs (3E8, 001, ...) on the same finite axis as the bars.
+        layout["xaxis"] = {"title": "Clona", "type": "linear", "tickmode": "array",
+                           "tickvals": list(range(len(clones))), "ticktext": list(clones),
+                           "range": [-.5, len(clones) - .5], "showgrid": False, "zeroline": False}
+        layout["barmode"] = "overlay"
+        layout["showlegend"] = False
         annotations = layout.setdefault("annotations", [])
         for annotation in annotations:
             annotation["text"] = annotation["text"].replace("exp. window", "selected window")
         upper, lower = [], []
         for trace in spec["traces"]:
             clone = trace["name"]
+            position = clones.index(clone)
+            trace["x"] = [position] * len(trace["y"])
+            trace["meta"] = {"clone": clone}
+            trace["showlegend"] = False
             measured = summary[(summary.Clone == clone) & summary[metric].notna()]
             comparison = lookup.get((metric, clone))
             if trace["type"] == "scatter":
-                trace["customdata"] = measured.Rep.astype(str).tolist()
-                trace["hovertemplate"] = "<b>%{x}</b><br>Rep: %{customdata}<br>Value: %{y:.4g}<extra></extra>"
+                trace["x"] = [position + shift for shift in np.linspace(-.08, .08, len(trace["y"]))]
+                trace["customdata"] = [[clone, str(rep)] for rep in measured.Rep]
+                trace["hovertemplate"] = "<b>%{customdata[0]}</b><br>Rep: %{customdata[1]}<br>Value: %{y:.4g}<extra></extra>"
                 continue
+            trace["width"] = .66
             mean = trace["y"][0]
             sd = trace["error_y"]["array"][0]
             ptext = (f"{comparison['p_adjusted']:.4g}" if comparison and comparison["p_adjusted"] is not None
                      else "control" if config["stats_enabled"] and clone == config["control"] else "not tested")
-            trace["customdata"] = [[len(measured), ptext]]
-            trace["hovertemplate"] = "<b>%{x}</b><br>Mean: %{y:.4g}<br>n cultures: %{customdata[0]}<br>p Holm: %{customdata[1]}<extra></extra>"
+            trace["customdata"] = [[len(measured), ptext, clone]]
+            trace["hovertemplate"] = "<b>%{customdata[2]}</b><br>Mean: %{y:.4g}<br>n cultures: %{customdata[0]}<br>p Holm: %{customdata[1]}<extra></extra>"
             if mean is not None:
                 upper.append(mean + sd)
                 lower.append(mean - sd)
@@ -1476,7 +1498,7 @@ def _window_bars(summary, metrics, comparisons, config):
             if comparison and comparison["significant"]:
                 y = max(0, trace["y"][0] + trace["error_y"]["array"][0]) + padding
                 p = comparison["p_adjusted"]
-                annotations.append({"x": trace["name"], "y": y, "xref": "x", "yref": "y",
+                annotations.append({"x": clones.index(trace["name"]), "y": y, "xref": "x", "yref": "y",
                                     "text": "***" if p < .001 else "**" if p < .01 else "*",
                                     "showarrow": False, "font": {"size": 16, "color": "#222"}})
                 mark_top.append(y)
@@ -1602,6 +1624,58 @@ def make_window_view(start, end, phase="exp", stats_enabled=False, control=None,
 
 def make_window_view_json(config_json):
     return make_window_view(**json.loads(str(config_json)))
+
+
+def update_comparison_views_json(request_json):
+    """Apply one shared control/statistics setting to all views atomically.
+
+    Keep clone colours tied to their identifiers. Only the display order changes;
+    all remaining clones retain their original relative order.
+    """
+    if not _state:
+        raise RuntimeError("Primero carga y analiza un CSV.")
+    request = json.loads(str(request_json))
+    settings, windows = request["settings"], request["windows"]
+    base_clones = list(_state.get("base_clones", _state["df"]["Clone"].unique().tolist()))
+    control = settings.get("control")
+    if control not in base_clones:
+        raise ValueError("Selecciona una clona control del archivo cargado.")
+    alpha = float(settings.get("alpha", .05))
+    if not math.isfinite(alpha) or not 0 < alpha < 1:
+        raise ValueError("α debe estar entre 0 y 1.")
+    settings = {"control": control, "stats_enabled": bool(settings.get("stats_enabled", False)), "alpha": alpha}
+    parsed = {}
+    for phase in ["exp", "stat"]:
+        start, end = float(windows[phase]["start"]), float(windows[phase]["end"])
+        if not (math.isfinite(start) and math.isfinite(end) and 0 <= start < end):
+            raise ValueError(f"La ventana {phase} requiere 0 ≤ inicio < fin, en horas.")
+        parsed[phase] = {"start": start, "end": end, "phase": phase}
+    heatmap_phase = windows["heatmap"]["phase"]
+    if heatmap_phase not in parsed:
+        raise ValueError("Fase del heatmap desconocida.")
+    ordered = [control] + [clone for clone in base_clones if clone != control]
+    order_changed = ordered != _state["clones"]
+    previous = _state.copy()
+    try:
+        _state["window_views"] = dict(_state.get("window_views", {}))
+        _state["base_clones"] = base_clones
+        _state["clones"] = ordered
+        _state["comparison_settings"] = settings
+        views = {phase: make_window_view(**window, **settings) for phase, window in parsed.items()}
+        views["heatmap"] = make_window_view(**parsed[heatmap_phase], **settings, kind="heatmap")
+        plots = {"bars": views["exp"]["plots"], "stationary": views["stat"]["plots"],
+                 "heatmap": views["heatmap"]["plots"]}
+        if order_changed:
+            df, pal, fluor = _state["df"], _state["pal"], _state.get("fluor_set")
+            show_postfeed = _state.get("show_postfeed", True)
+            plots.update(scatter=_scatter_data(df, ordered, pal, fluor, show_postfeed),
+                         lines=_lines_data(df, ordered, pal, fluor, show_postfeed),
+                         correlations=_correlations_data(df, ordered, pal))
+        return {"settings": settings, "clones": ordered, "window_views": views, "plots": plots}
+    except Exception:
+        _state.clear()
+        _state.update(previous)
+        raise
 
 
 # ── Public entry points ────────────────────────────────────────────────────────
@@ -1746,7 +1820,7 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
     show_postfeed = use_fedbatch_effective
 
     _state.clear()
-    _state.update({"df": df_kin, "clones": clones, "pal": pal,
+    _state.update({"df": df_kin, "clones": clones, "base_clones": list(clones), "pal": pal,
                    "summary": summary, "fluor_set": fluor_set,
                    "show_postfeed": show_postfeed})
 

@@ -133,6 +133,71 @@ class WindowViewTests(unittest.TestCase):
         self.assertEqual(trace["marker"]["color"], "#123456")
         self.assertEqual(plots["heatmap"]["Z_heatmap"]["layout"]["meta"]["window"]["control"], "B")
 
+    def shared_request(self, control="B", enabled=True, alpha=.05):
+        return {"settings": {"control": control, "stats_enabled": enabled, "alpha": alpha},
+                "windows": {"exp": {"start": 0, "end": 24},
+                            "stat": {"start": 24, "end": 48}, "heatmap": {"phase": "stat"}}}
+
+    def test_shared_control_and_statistics_apply_to_every_view_and_clone_order(self):
+        colors = dict(c._state["pal"])
+        response = c.update_comparison_views_json(json.dumps(self.shared_request()))
+        self.assertEqual(response["clones"], ["B", "C", "A"])
+        self.assertEqual(c._state["pal"], colors)
+        for slot, view in response["window_views"].items():
+            self.assertEqual(view["config"]["control"], "B")
+            self.assertTrue(view["config"]["stats_enabled"])
+            self.assertTrue(all(row["control"] == "B" and row["clone"] != "B" for row in view["statistics"]))
+        for family in ["scatter", "lines", "correlations"]:
+            specs = [spec for spec in response["plots"][family].values() if spec]
+            self.assertTrue(specs)
+            for spec in specs:
+                self.assertEqual(spec["traces"][0]["meta"]["clone"], "B")
+        self.assertEqual(response["plots"]["bars"]["09_qGlc_Exp"]["layout"]["xaxis"]["ticktext"], ["B", "C", "A"])
+        self.assertEqual(response["plots"]["heatmap"]["Z_heatmap"]["layout"]["xaxis"]["ticktext"], ["B", "C", "A"])
+        self.assertEqual(response["window_views"]["exp"]["config"]["start"], 0)
+        self.assertEqual(response["window_views"]["stat"]["config"]["start"], 24)
+        self.assertEqual(response["window_views"]["heatmap"]["config"]["start"], 24)
+
+    def test_shared_statistics_can_be_disabled_and_control_changes_preserve_remaining_order(self):
+        c.update_comparison_views_json(json.dumps(self.shared_request()))
+        response = c.update_comparison_views_json(json.dumps(self.shared_request("A", enabled=False)))
+        self.assertEqual(response["clones"], ["A", "C", "B"])
+        for view in response["window_views"].values():
+            self.assertFalse(view["config"]["stats_enabled"])
+            self.assertEqual(view["config"]["control"], "A")
+            self.assertEqual(view["statistics"], [])
+        plots = c.regenerate_plots(json.dumps(c._state["pal"]))
+        self.assertEqual(plots["bars"]["09_qGlc_Exp"]["layout"]["xaxis"]["ticktext"][0], "A")
+
+    def test_invalid_shared_update_is_atomic(self):
+        c.update_comparison_views_json(json.dumps(self.shared_request()))
+        previous = {slot: dict(config) for slot, config in c._state["window_views"].items()}
+        request = self.shared_request("A", enabled=False)
+        request["windows"]["exp"]["end"] = 0
+        with self.assertRaises(ValueError):
+            c.update_comparison_views_json(json.dumps(request))
+        self.assertEqual(c._state["clones"], ["B", "C", "A"])
+        self.assertEqual(c._state["comparison_settings"]["control"], "B")
+        self.assertEqual(c._state["window_views"], previous)
+
+    def test_significance_marks_and_replicates_share_finite_numeric_bar_positions(self):
+        c._state["clones"] = ["2F2", "3E8", "WT"]
+        c._state["pal"] = c._palette(c._state["clones"])
+        self.df["Clone"] = self.df.Clone.map({"C": "2F2", "A": "3E8", "B": "WT"})
+        view = c.make_window_view(0, 24, stats_enabled=True, control="WT")
+        spec = view["plots"]["09_qGlc_Exp"]
+        axis = spec["layout"]["xaxis"]
+        self.assertEqual(axis["range"], [-.5, 2.5])
+        self.assertEqual(axis["ticktext"], ["2F2", "3E8", "WT"])
+        self.assertEqual(spec["layout"]["barmode"], "overlay")
+        marks = [a for a in spec["layout"]["annotations"] if a.get("xref") == "x"]
+        self.assertTrue(any(a["x"] == 1 for a in marks))
+        for trace in spec["traces"]:
+            center = axis["ticktext"].index(trace["meta"]["clone"])
+            self.assertTrue(all(abs(x - center) <= .081 for x in trace["x"]))
+        self.assertTrue(all(isinstance(a["x"], int) and 0 <= a["x"] < 3 for a in marks))
+        json.dumps(view, allow_nan=False)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -15,7 +15,7 @@ const chartEdits = new Map();
 let plotlyLoadPromise = null;
 let windowSession = 0;
 let windowQueue = Promise.resolve();
-const windowTasks = {};
+const comparisonTask = {version: 0, timer: null};
 const dirtyWindowViews = new Set();
 const WINDOW_GALLERIES = {exp: "tab-bars", stat: "tab-stationary", heatmap: "tab-heatmap"};
 const WINDOW_FAMILIES = {exp: "bars", stat: "stationary", heatmap: "heatmap"};
@@ -430,7 +430,6 @@ function setProcessProgress(msg, pct) {
 
 // ── Results rendering ──────────────────────────────────────────────────────────
 function displayResults(r) {
-    renderInfoCards(r.info);
     const notes = document.getElementById("data-quality-notes");
     notes.replaceChildren();
     for (const message of r.info.warnings || []) {
@@ -610,63 +609,6 @@ async function applyCloneColors() {
     }
 }
 
-function renderInfoCards(info) {
-    const el = document.getElementById("info-cards");
-    const activeSet    = new Set(info.active_fluor  || []);
-    const enabledFluor = info.enabled_fluor || [];
-    el.replaceChildren();
-
-    const makeCard = (value, label, detailNode) => {
-        const col = document.createElement("div");
-        col.className = "col-6 col-md-3";
-        const card = document.createElement("div");
-        card.className = "info-stat-card";
-        const valueEl = document.createElement("div");
-        valueEl.className = "info-stat-value";
-        valueEl.textContent = String(value);
-        const labelEl = document.createElement("div");
-        labelEl.className = "info-stat-label";
-        labelEl.textContent = label;
-        const detailEl = document.createElement("div");
-        detailEl.className = "info-stat-detail";
-        if (detailNode) {
-            detailEl.appendChild(detailNode);
-        } else {
-            detailEl.innerHTML = "&nbsp;";
-        }
-        card.append(valueEl, labelEl, detailEl);
-        col.appendChild(card);
-        return col;
-    };
-
-    const clonesDetail = document.createElement("span");
-    clonesDetail.textContent = (info.clones || []).join(" · ");
-
-    const scenarioDetail = document.createElement("div");
-    scenarioDetail.appendChild(makeBadge(
-        info.scenario === "variable_volume" ? "bg-info text-dark ms-2" : "bg-warning text-dark ms-2",
-        info.scenario === "variable_volume" ? "Variable volume" : "Constant volume"
-    ));
-    scenarioDetail.appendChild(document.createElement("br"));
-    if (enabledFluor.length === 0) {
-        scenarioDetail.appendChild(makeBadge("bg-secondary ms-2", "No fluorescence"));
-    } else {
-        enabledFluor.forEach(ch => {
-            scenarioDetail.appendChild(makeBadge(
-                activeSet.has(ch) ? "bg-success ms-1" : "bg-light border ms-1 text-muted",
-                activeSet.has(ch) ? `${ch} ✓` : `${ch} –`
-            ));
-        });
-    }
-
-    el.append(
-        makeCard(info.n_clones, "Clones", clonesDetail),
-        makeCard(info.n_reps, "Replicates"),
-        makeCard(info.n_timepoints, "Timepoints"),
-        makeCard(info.n_rows, "Total rows", scenarioDetail),
-    );
-}
-
 /**
  * Render a tab of Plotly charts.
  * Keys starting with "__section__" are treated as section headers, not plots.
@@ -676,6 +618,7 @@ function renderInfoCards(info) {
 function renderPlotTab(tabId, plotsData) {
     const container = document.getElementById(tabId);
     if (!container) return;
+    container.querySelectorAll(".js-plotly-plot").forEach(div => Plotly.purge(div));
 
     const entries = Object.entries(plotsData || {}).filter(([k]) => !k.startsWith("__section__"));
     if (entries.length === 0) {
@@ -685,7 +628,6 @@ function renderPlotTab(tabId, plotsData) {
 
     // Build card grid, inserting section headers for __section__ sentinels
     const allEntries = Object.entries(plotsData || {});
-    container.querySelectorAll(".js-plotly-plot").forEach(div => Plotly.purge(div));
     container.innerHTML = allEntries.map(([fname, spec]) => {
         if (fname.startsWith("__section__")) {
             const title = fname.slice("__section__".length);
@@ -723,9 +665,13 @@ function escapeHtml(value) {
 
 function applyChartEdit(spec, edit) {
     spec.layout.title = {text: edit.title};
-    spec.layout.margin = {...spec.layout.margin, t: edit.title ? 55 : 20};
+    spec.layout.margin = {...spec.layout.margin, t: Math.max(spec.layout.margin?.t || 20, edit.title ? 55 : 20)};
     for (const axis of ["xaxis", "yaxis"]) {
-        spec.layout[axis] = {...spec.layout[axis], ...edit[axis]};
+        if (axis === "xaxis" && spec.layout.meta?.clone_axis) {
+            spec.layout[axis].title = edit[axis].title;
+        } else {
+            spec.layout[axis] = {...spec.layout[axis], ...edit[axis]};
+        }
     }
     for (const trace of spec.traces) {
         if (trace.type === "scatter") {
@@ -745,7 +691,7 @@ function attachChartEditor(plot, spec) {
                ${type === "number" ? 'step="any"' : ''} value="${escapeHtml(value ?? "")}"></label>`;
     const axisFields = (axis, prefix) => {
         const cfg = spec.layout[axis] || {};
-        const numeric = cfg.type !== "category";
+        const numeric = cfg.type !== "category" && !(axis === "xaxis" && spec.layout.meta?.clone_axis);
         const bounds = cfg.autorange ? [] : (cfg.range || []);
         const raw = value => value == null ? "" : cfg.type === "log" ? 10 ** value : value;
         return field(`${prefix}label`, `${prefix.toUpperCase()} label`, titleText(cfg.title)) +
@@ -804,14 +750,15 @@ function attachChartEditor(plot, spec) {
 function setupWindowViews(views) {
     windowSession++;
     dirtyWindowViews.clear();
-    for (const task of Object.values(windowTasks)) clearTimeout(task.timer);
+    clearTimeout(comparisonTask.timer);
+    comparisonTask.version++;
     for (const slot of ["exp", "stat", "heatmap"]) {
-        windowTasks[slot] = {version: 0, timer: null};
         const panel = document.getElementById(`window-controls-${slot}`);
         const config = views[slot].config;
         const phaseLabel = slot === "exp" ? "exponencial" : "estacionaria";
         panel.innerHTML = `<h3 class="md-section-title">${slot === "heatmap" ? "Heatmap Z por parámetro" : `Parámetros de la fase ${phaseLabel}`}</h3>
             <p class="small text-muted">${slot === "heatmap" ? "La ventana sigue la fase seleccionada en las pestañas de barras. El color representa Z; ● indica diferencia significativa vs control cuando activas la estadística." : "El cálculo se actualiza al cambiar inicio o fin. Solo se usan intervalos completos dentro de la ventana."}</p>
+            <p class="small text-muted">Control, estadística y α se comparten entre estas pestañas. El control aparece primero en las gráficas.</p>
             <div class="window-fields">
             ${slot === "heatmap" ? `<label>Fase<select name="phase" class="form-select form-select-sm"><option value="exp">Exponencial</option><option value="stat">Estacionaria</option></select></label><div>Ventana: <output data-role="window"></output></div>` :
               `<label>Inicio (h)<input id="${slot}-window-start" name="start" type="number" min="0" step="any" class="form-control form-control-sm" value="${config.start}"></label>
@@ -833,64 +780,102 @@ function setupWindowViews(views) {
         panel.querySelector('[name="alpha"]').disabled = !config.stats_enabled;
         if (slot === "heatmap") panel.querySelector('[name="phase"]').value = config.phase;
         panel.querySelectorAll("input, select").forEach(input => {
-            input.addEventListener("change", () => scheduleWindowUpdate(slot));
+            input.addEventListener("change", () => {
+                if (["control", "stats", "alpha"].includes(input.name)) {
+                    for (const other of document.querySelectorAll(`.window-controls [name="${input.name}"]`)) {
+                        if (input.type === "checkbox") other.checked = input.checked;
+                        else other.value = input.value;
+                    }
+                }
+                scheduleWindowUpdate(slot);
+            });
             if (input.type === "number") input.addEventListener("input", () => scheduleWindowUpdate(slot, 350));
         });
         panel.querySelector('[data-action="recalculate"]').onclick = () => scheduleWindowUpdate(slot);
-        applyWindowView(slot, views[slot], false);
+        applyWindowView(slot, views[slot]);
     }
 }
 
 function scheduleWindowUpdate(slot, delay = 0) {
-    const task = windowTasks[slot];
-    if (!task) return;
-    task.version++;
-    clearTimeout(task.timer);
-    dirtyWindowViews.add(slot);
-    document.getElementById(WINDOW_GALLERIES[slot]).classList.add("view-stale");
-    const panel = document.getElementById(`window-controls-${slot}`);
-    panel.querySelector('[data-role="status"]').textContent = "Recalculando…";
-    panel.querySelector('[name="alpha"]').disabled = !panel.querySelector('[name="stats"]').checked;
-    if (slot !== "heatmap" && document.querySelector('#window-controls-heatmap [name="phase"]')?.value === slot) {
-        dirtyWindowViews.add("heatmap");
-        document.getElementById("tab-heatmap").classList.add("view-stale");
+    comparisonTask.version++;
+    clearTimeout(comparisonTask.timer);
+    for (const viewSlot of Object.keys(WINDOW_GALLERIES)) {
+        dirtyWindowViews.add(viewSlot);
+        document.getElementById(WINDOW_GALLERIES[viewSlot]).classList.add("view-stale");
+        const panel = document.getElementById(`window-controls-${viewSlot}`);
+        panel.querySelector('[data-role="status"]').textContent = "Recalculando todas las vistas…";
+        panel.querySelector('[name="alpha"]').disabled = !panel.querySelector('[name="stats"]').checked;
     }
-    const version = task.version, session = windowSession;
-    task.timer = setTimeout(() => {
+    const version = comparisonTask.version, session = windowSession;
+    comparisonTask.timer = setTimeout(() => {
         windowQueue = windowQueue.catch(() => {}).then(async () => {
-            if (session !== windowSession || version !== task.version) return;
+            if (session !== windowSession || version !== comparisonTask.version) return;
             try {
-                const phase = slot === "heatmap" ? panel.querySelector('[name="phase"]').value : slot;
-                if (slot === "heatmap" && dirtyWindowViews.has(phase)) {
-                    throw new Error("Actualiza primero la ventana de barras de la fase seleccionada.");
-                }
-                const source = slot === "heatmap" ? results.window_views[phase].config : null;
-                const rawStart = source ? String(source.start) : panel.querySelector('[name="start"]').value;
-                const rawEnd = source ? String(source.end) : panel.querySelector('[name="end"]').value;
-                const start = Number(rawStart), end = Number(rawEnd);
-                if (!rawStart || !rawEnd || !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= end) {
-                    throw new Error("La ventana requiere 0 ≤ inicio < fin, en horas.");
-                }
-                const config = {start, end, phase, kind: slot === "heatmap" ? "heatmap" : "bars",
-                    stats_enabled: panel.querySelector('[name="stats"]').checked,
+                const panel = document.getElementById(`window-controls-${slot}`);
+                const settings = {stats_enabled: panel.querySelector('[name="stats"]').checked,
                     control: panel.querySelector('[name="control"]').value,
                     alpha: Number(panel.querySelector('[name="alpha"]').value)};
-                pyodide.globals.set("_window_config_json", JSON.stringify(config));
-                const proxy = await pyodide.runPythonAsync("make_window_view_json(_window_config_json)");
-                let view;
-                try { view = deepConvert(proxy); } finally { proxy.destroy(); }
-                if (session !== windowSession || version !== task.version) return;
-                applyWindowView(slot, view);
+                const windows = {};
+                for (const phase of ["exp", "stat"]) {
+                    const controls = document.getElementById(`window-controls-${phase}`);
+                    const rawStart = controls.querySelector('[name="start"]').value;
+                    const rawEnd = controls.querySelector('[name="end"]').value;
+                    const start = Number(rawStart), end = Number(rawEnd);
+                    if (!rawStart || !rawEnd || !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= end) {
+                        throw new Error(`La ventana ${phase === "exp" ? "exponencial" : "estacionaria"} requiere 0 ≤ inicio < fin, en horas`);
+                    }
+                    windows[phase] = {start, end};
+                }
+                windows.heatmap = {phase: document.querySelector('#window-controls-heatmap [name="phase"]').value};
+                pyodide.globals.set("_comparison_request_json", JSON.stringify({settings, windows}));
+                const proxy = await pyodide.runPythonAsync("update_comparison_views_json(_comparison_request_json)");
+                let response;
+                try { response = deepConvert(proxy); } finally { proxy.destroy(); }
+                if (session !== windowSession || version !== comparisonTask.version) return;
+                applyComparisonViews(response);
             } catch (error) {
-                if (session === windowSession && version === task.version) {
-                    panel.querySelector('[data-role="status"]').textContent = `No actualizado: ${error.message}. Se muestran los resultados anteriores.`;
+                if (session === windowSession && version === comparisonTask.version) {
+                    for (const viewSlot of Object.keys(WINDOW_GALLERIES)) {
+                        document.querySelector(`#window-controls-${viewSlot} [data-role="status"]`).textContent =
+                            `No actualizado: ${error.message}. Se muestran los resultados anteriores.`;
+                    }
                 }
             }
         });
     }, delay);
 }
 
-function applyWindowView(slot, view, synchronize = true) {
+function applyComparisonViews(response) {
+    const oldClones = results.info.clones;
+    const colors = Object.fromEntries(oldClones.map((clone, i) =>
+        [clone, document.getElementById(`clone-color-${i}`)?.value || results.info.palette[clone]]));
+    const changed = JSON.stringify(oldClones) !== JSON.stringify(response.clones);
+    results.info.clones = response.clones;
+    results.info.comparison_settings = response.settings;
+    results.comparison_settings = response.settings;
+    Object.assign(results.plots, response.plots);
+    for (const slot of Object.keys(WINDOW_GALLERIES)) applyWindowView(slot, response.window_views[slot]);
+    for (const [family, tab] of [["scatter", "tab-scatter"], ["lines", "tab-lines"], ["correlations", "tab-correlations"]]) {
+        if (response.plots[family]) renderPlotTab(tab, response.plots[family]);
+    }
+    if (changed) {
+        renderColorPickers(response.clones, colors);
+        showPalettePreview();
+        const rank = clone => response.clones.indexOf(clone);
+        for (const select of document.querySelectorAll('.window-controls [name="control"], #multi-clone')) {
+            const selected = select.value;
+            const options = [...select.options].sort((a, b) => rank(a.value) - rank(b.value));
+            select.replaceChildren(...options);
+            select.value = selected;
+        }
+        document.querySelectorAll('#custom-corr-gallery .js-plotly-plot, #multi-axis-gallery .js-plotly-plot').forEach(plot => {
+            const traces = [...plot.data].sort((a, b) => rank(a.meta?.clone) - rank(b.meta?.clone));
+            Plotly.react(plot, traces, plot.layout, PLOTLY_CONFIG);
+        });
+    }
+}
+
+function applyWindowView(slot, view) {
     results.window_views[slot] = view;
     results.plots[WINDOW_FAMILIES[slot]] = view.plots;
     if (slot === "exp") results.summary_csv = view.summary_csv;
@@ -920,9 +905,6 @@ function applyWindowView(slot, view, synchronize = true) {
     const gallery = document.getElementById(WINDOW_GALLERIES[slot]);
     gallery.classList.remove("view-stale");
     renderPlotTab(WINDOW_GALLERIES[slot], view.plots);
-    if (synchronize && slot !== "heatmap" && document.querySelector('#window-controls-heatmap [name="phase"]').value === slot) {
-        scheduleWindowUpdate("heatmap");
-    }
 }
 
 function assertWindowViewsCurrent() {
@@ -1334,7 +1316,8 @@ async function generateCompactPdf() {
 // ── Analyze another file ───────────────────────────────────────────────────────
 function analyzeAnother() {
     windowSession++;
-    for (const task of Object.values(windowTasks)) clearTimeout(task.timer);
+    clearTimeout(comparisonTask.timer);
+    comparisonTask.version++;
     dirtyWindowViews.clear();
     // Destroy existing Plotly charts to free memory
     document.querySelectorAll(".js-plotly-plot").forEach(div => Plotly.purge(div));
@@ -1619,13 +1602,6 @@ function togglePostFeed() {
 function show(el) { el?.classList.remove("d-none"); }
 function hide(el) { el?.classList.add("d-none"); }
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
-
-function makeBadge(className, text) {
-    const badge = document.createElement("span");
-    badge.className = `badge ${className}`;
-    badge.textContent = text;
-    return badge;
-}
 
 // ── MathJax re-render when Methods modal opens ─────────────────────────────────
 document.addEventListener("DOMContentLoaded", () => {
