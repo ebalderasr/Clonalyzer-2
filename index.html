@@ -40,7 +40,7 @@
   <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
-  <link rel="stylesheet" href="style.css?v=20261219-identity" />
+  <link rel="stylesheet" href="style.css?v=20261219-cta" />
 </head>
 
 <body>
@@ -76,7 +76,6 @@
 
     <div class="workspace-heading">
       <div>
-        <p class="eyebrow">CHO cultures / Kinetics &amp; metabolism</p>
         <h2>Culture kinetics &amp; <em>clone comparison.</em></h2>
         <p class="workspace-description">Upload your data. Choose a method. Compare your clones.</p>
       </div>
@@ -285,13 +284,6 @@
         </div>
       </div>
 
-      <!-- ② File format -->
-      <div class="data-format-note">
-        <p class="settings-group-label">Four columns to get started</p>
-        <p class="required-columns"><code>t_hr</code><code>Clone</code><code>Rep</code><code>VCD</code></p>
-        <p class="settings-group-context">Add metabolites, product or process variables as available.</p>
-      </div>
-      <div class="data-panel-caption"><span>Clonalyzer / 2</span><span>Batch &amp; fed-batch cultures</span></div>
       </section>
 
       <section class="method-panel" aria-labelledby="method-heading">
@@ -796,7 +788,6 @@
           <span class="local-indicator" aria-hidden="true"></span>
           Runs entirely in your browser. No upload, no account, no tracking.
         </p>
-        <p class="hc-footer-stack">Pyodide · pandas · SciPy · Plotly</p>
       </div>
 
       <nav class="hc-footer-nav" aria-label="Documentation and project links">
@@ -842,12 +833,14 @@
     </div>
 
     <div class="hc-footer-base">
-      <p class="hc-footer-cite">
-        <span class="hc-footer-cite-label">Cite</span>
-        Balderas Ramírez, E. <em>Clonalyzer 2: browser-based kinetics analysis for CHO cell culture.</em>
-        github.com/ebalderasr/Clonalyzer-2
-      </p>
-      <p class="hc-footer-copy">© Emiliano Balderas Ramírez · Released under the MIT License</p>
+      <details class="hc-cite">
+        <summary class="hc-cite-btn">How to cite</summary>
+        <div class="hc-cite-panel">
+          <p class="hc-cite-text" id="cite-text">Balderas Ramírez, E. <em>Clonalyzer 2: browser-based kinetics analysis for CHO cell culture.</em> github.com/ebalderasr/Clonalyzer-2</p>
+          <button type="button" class="hc-cite-copy" onclick="copyCitation(this)">Copy citation</button>
+        </div>
+      </details>
+      <p class="hc-footer-copy">© Emiliano Balderas Ramírez · MIT License</p>
     </div>
   </footer>
 
@@ -1274,6 +1267,6 @@
   <!-- Bootstrap JS -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <!-- App -->
-  <script src="app.js?v=20261219-identity"></script>
+  <script src="app.js?v=20261219-cta"></script>
 </body>
 </html>

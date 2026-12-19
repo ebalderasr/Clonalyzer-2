@@ -398,7 +398,8 @@ function selectFile(file) {
 
     // Enable Analyze button
     elAnalyzeBtn.disabled = false;
-    elAnalyzeHint.textContent = "File ready. Choose a method and analyze.";
+    elAnalyzeBtn.classList.add("is-ready");
+    elAnalyzeHint.textContent = "File ready. Choose a method, then analyze.";
     elAnalyzeHint.classList.add("analyze-hint-ready");
 }
 
@@ -1478,6 +1479,7 @@ function analyzeAnother() {
 
     // Return to the initial upload instruction.
     elAnalyzeBtn.disabled = true;
+    elAnalyzeBtn.classList.remove("is-ready");
     elAnalyzeHint.textContent = "Upload a CSV to continue.";
     elAnalyzeHint.classList.remove("analyze-hint-ready");
 
@@ -1741,6 +1743,25 @@ function togglePostFeed() {
         if (indices.length > 0)
             Plotly.restyle(div, { visible: postFeedVisible }, indices);
     });
+}
+
+// ── Citation ───────────────────────────────────────────────────────────────────
+async function copyCitation(btn) {
+    const text = document.getElementById("cite-text").textContent.replace(/\s+/g, " ").trim();
+    const original = btn.textContent;
+    try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = "Copied";
+    } catch {
+        // Clipboard access needs a secure context; select the text instead.
+        const range = document.createRange();
+        range.selectNodeContents(document.getElementById("cite-text"));
+        const selection = getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        btn.textContent = "Press Ctrl+C";
+    }
+    setTimeout(() => { btn.textContent = original; }, 2500);
 }
 
 // ── Utilities ──────────────────────────────────────────────────────────────────
