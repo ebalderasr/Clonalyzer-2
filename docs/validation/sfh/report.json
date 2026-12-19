@@ -1,0 +1,55 @@
+{
+  "input_rows": 258,
+  "cultures": 12,
+  "intervals_compared": 129,
+  "max_interval_abs_errors": {
+    "mu_por_hora": 1.0408340855860843e-17,
+    "qglc_pmol_cel_dia": 7.771561172376096e-16,
+    "qlac_pmol_cel_dia": 4.440892098500626e-16,
+    "qgln_pmol_cel_dia": 1.1102230246251565e-16,
+    "qglu_pmol_cel_dia": 3.7470027081099033e-16
+  },
+  "phase_values_compared": 168,
+  "max_phase_abs_error": 4.979722183634516e-07,
+  "phase_csv_tolerance": 5.01e-07,
+  "tukey_comparisons": 39,
+  "heatmap_cells": 36,
+  "heatmap_masked_cells": 6,
+  "heatmap_significance_matches": true,
+  "heatmap_displayed_integers_match": true,
+  "max_heatmap_difference_percentage_points": 0.009246936949850237,
+  "heatmap_rounding_note": "SFH reads phase values rounded to six decimals. Clonalyzer retains full precision.",
+  "ivcd_definition_difference_pct": [
+    -1.3473441041436662,
+    -1.1031584130557048
+  ],
+  "settings": {
+    "settings": {
+      "control": "WT",
+      "stats_enabled": true,
+      "alpha": 0.05,
+      "test_method": "anova_tukey"
+    },
+    "windows": {
+      "exp": {
+        "start": 0,
+        "end": 72,
+        "growth_method": "log_linear",
+        "growth_start": 0,
+        "growth_end": 96
+      },
+      "stat": {
+        "start": 96,
+        "end": 288,
+        "growth_method": "log_linear",
+        "growth_start": 96,
+        "growth_end": 288
+      },
+      "heatmap": {
+        "mode": "relative",
+        "phase": "exp"
+      }
+    }
+  },
+  "status": "kinetic summaries, Tukey comparisons and displayed heatmap reproduced"
+}

@@ -72,7 +72,7 @@ plots, correlations or summaries. The selected channels are retained when collap
 
 **Step 4 — Analyze and explore**
 
-Click **Analyze data**. In seconds you get six families of interactive charts — scatter, mean ± SD, exponential and stationary bars, Z-score heatmaps, and pairwise correlations. Download everything as a ZIP or generate a compact PDF report for your lab notebook.
+Click **Analyze data**. In seconds you get six families of interactive charts — scatter, mean ± SD, exponential and stationary bars, a two-phase percent-change heatmap, and pairwise correlations. Z-score remains available. Download everything as a ZIP or generate a compact PDF report for your lab notebook.
 
 Choose the exponential and stationary summary windows inside their bar tabs after analysis.
 The initial exponential window is 0–96 h; changing a bar window does not change the feeding correction.
@@ -301,9 +301,11 @@ See the [change log](CHANGELOG.md) for the consolidated history, validation and 
 - **Compact upload settings:** cytometry is collapsed and opt-in; growth-phase windows are configured in bar tabs. Only Fed-batch shows the volume convention and an automatic feed detection note.
 - **Automatic feeding onset:** the interface uses `is_post_feed` independently for each culture. The Python API retains its optional manual onset parameter for compatibility.
 
-- **Exponential and stationary bars:** independent editable windows recalculate automatically from the loaded data. Optional Welch tests compare independent cultures against a selected clone control, with Holm correction and downloadable p-value tables.
-- **Shared comparison settings:** selecting a control, enabling statistics or changing α in any comparison tab updates all three. The control is always gray and displayed first across plots and legends, in every palette. Changing control restores the previous clone color. WT is selected initially when present. The dataset summary cards have been removed.
-- **Z-score heatmap:** standardized clone means per parameter, following the selected phase window; optional significance dots use tests on culture-level values and Holm correction across the heatmap.
+- **Exponential and stationary bars:** independent editable windows recalculate automatically from the loaded data. Optional Welch + Holm or ANOVA + Tukey tests compare independent cultures. Growth summaries also offer log-linear regression with an independent window.
+- **Shared comparison settings:** selecting a control, enabling statistics or changing α in any comparison tab updates all three. Any clone can be selected as control. It moves first and starts gray, with its color editable afterwards. No clone name is assumed. The dataset summary cards have been removed.
+- **Heatmaps:** percent change against the selected control, showing both phases with a ±100% color scale and hatched cells for unavailable references. Z-score remains available. Both use culture-level statistics with the selected test.
+- **Cell integrals:** biological intervals by default, with a measured-sample integral available in Figure options. Both are exported without changing rate normalization.
+- [Reproduction of the SFH results](docs/reproduccion-sfh.md) includes a rerunnable audit of rates, growth regression, Tukey comparisons and heatmap values.
 - **Prism palettes:** automatic clone colors from eight ggprism schemes, plus individual color overrides. Windows and statistical settings survive palette changes.
 - [Window comparisons, statistical methods, palettes and exports](docs/comparaciones.md) are documented in detail.
 

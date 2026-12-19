@@ -24,7 +24,7 @@ const WINDOW_FAMILIES = {exp: "bars", stat: "stationary", heatmap: "heatmap"};
 // Source: https://github.com/csdaw/ggprism/blob/master/data-raw/colour-palettes.yml
 const CLONE_PALETTES = {
   "clonalyzer": {
-    "name": "SFH",
+    "name": "Clonalyzer",
     "colors": ["#8f8d87", "#048f91", "#511992", "#b983fa",
       "#42627a", "#b46a43", "#7a8b48", "#b15b7a"]
   },
@@ -162,12 +162,12 @@ function selectedControl() {
     return results?.info.comparison_settings?.control || results?.window_views.exp.config.control;
 }
 
-function controlPalette(base) {
+function controlPalette(base, controlColor = CONTROL_COLOR) {
     const palette = {...base};
     const control = selectedControl();
     if (!(control in palette)) return palette;
     const original = palette[control];
-    palette[control] = CONTROL_COLOR;
+    palette[control] = controlColor;
     const alternatives = [original, ...CLONE_PALETTES.clonalyzer.colors];
     for (const clone of Object.keys(palette)) {
         if (clone !== control && palette[clone].toLowerCase() === CONTROL_COLOR) {
@@ -393,8 +393,22 @@ function setupTabResizeListener() {
     document.getElementById("plot-tabs")?.addEventListener("shown.bs.tab", e => {
         const paneId = e.target.getAttribute("data-bs-target");
         const pane = document.querySelector(paneId);
-        pane?.querySelectorAll(".js-plotly-plot").forEach(div => Plotly.Plots.resize(div));
+        pane?.querySelectorAll(".js-plotly-plot").forEach(div => {
+            Promise.resolve(Plotly.Plots.resize(div)).then(() => fitRelativeHeatmap(div));
+        });
     });
+    window.addEventListener("resize", () => {
+        document.querySelectorAll('.tab-pane.active .js-plotly-plot').forEach(plot => {
+            requestAnimationFrame(() => fitRelativeHeatmap(plot));
+        });
+    });
+}
+
+async function fitRelativeHeatmap(plot) {
+    if (!plot?._fullLayout || !plot.data || plot.layout?.meta?.window?.kind !== "relative_heatmap") return;
+    const right = plot._fullLayout.xaxis.domain[1];
+    const index = plot.data.findIndex(trace => trace.type === "heatmap" && trace.showscale);
+    if (index >= 0) await Plotly.restyle(plot, {"colorbar.x": right + .025}, [index]);
 }
 
 // ── File processing ────────────────────────────────────────────────────────────
@@ -487,6 +501,16 @@ function setProcessProgress(msg, pct) {
 // ── Results rendering ──────────────────────────────────────────────────────────
 function displayResults(r) {
     document.getElementById("results-file").textContent = selectedFile?.name || "";
+    const control = document.getElementById("analysis-control");
+    control.replaceChildren(...r.info.clones.map(clone => new Option(clone, clone)));
+    control.value = selectedControl();
+    const integral = document.getElementById("ivcd-basis");
+    integral.value = r.info.comparison_settings.ivcd_basis || "biological";
+    integral.onchange = () => scheduleWindowUpdate("exp");
+    control.onchange = () => {
+        document.querySelectorAll('.window-controls [name="control"]').forEach(select => { select.value = control.value; });
+        scheduleWindowUpdate("exp");
+    };
     const notes = document.getElementById("data-quality-notes");
     notes.replaceChildren();
     for (const message of r.info.warnings || []) {
@@ -568,11 +592,6 @@ function renderColorPickers(clones, palette) {
         input.value = palette[c] || "#000000";
         input.className = "clone-color-input";
         input.title = `Color for ${c}`;
-        if (c === selectedControl()) {
-            input.disabled = true;
-            input.value = CONTROL_COLOR;
-            input.title = "Control is always gray";
-        }
         input.addEventListener("input", () => {
             document.getElementById("palette-select").value = "custom";
             showPalettePreview();
@@ -605,7 +624,7 @@ function showPalettePreview() {
         swatch.style.backgroundColor = color; swatch.title = color;
         return swatch;
     }));
-    document.getElementById("palette-note").textContent = "Control is always gray and appears first.";
+    document.getElementById("palette-note").textContent = "Control starts gray. All colors are editable.";
 }
 
 async function applySelectedPalette() {
@@ -640,9 +659,9 @@ async function applyCloneColors() {
         const base = {...results.info.base_palette};
         clones.forEach((c, i) => {
             const el = document.getElementById(`clone-color-${i}`);
-            if (el && c !== selectedControl()) base[c] = el.value;
+            if (el) base[c] = el.value;
         });
-        const palette = controlPalette(base);
+        const palette = controlPalette(base, base[selectedControl()] || CONTROL_COLOR);
 
         pyodide.globals.set("_palette_json", JSON.stringify(base));
         const pyResult = await pyodide.runPythonAsync("regenerate_plots(_palette_json)");
@@ -708,7 +727,7 @@ function renderPlotTab(tabId, plotsData) {
         const panel = ++panelIndex;
         return `
         <div class="col-12 ${tabId === "tab-heatmap" ? "" : "col-lg-6"} mb-4">
-            <div class="card shadow-sm h-100">
+            <div class="card ${tabId === "tab-heatmap" ? "heatmap-card" : ""} shadow-sm h-100">
                 <div class="card-header py-2 px-3 small text-muted">
                     <span class="figure-panel-label">${panel <= 26 ? String.fromCharCode(96 + panel) : panel}</span>
                     <span>${escapeHtml(fname.replace(/^\d+_/, "").replace(/_/g, " "))}</span>
@@ -726,7 +745,7 @@ function renderPlotTab(tabId, plotsData) {
             const plotId = `plot-${tabId}-${fname}`;
             const edit = chartEdits.get(plotId);
             if (edit) applyChartEdit(spec, edit);
-            Plotly.newPlot(plotId, spec.traces, spec.layout, PLOTLY_CONFIG);
+            Plotly.newPlot(plotId, spec.traces, spec.layout, PLOTLY_CONFIG).then(fitRelativeHeatmap);
             if (tabId !== "tab-heatmap") attachChartEditor(document.getElementById(plotId), spec);
         }
     }
@@ -830,20 +849,26 @@ function setupWindowViews(views) {
         const panel = document.getElementById(`window-controls-${slot}`);
         const config = views[slot].config;
         const phaseLabel = slot === "exp" ? "Exponential" : "Stationary";
-        panel.innerHTML = `<h3 class="md-section-title">${slot === "heatmap" ? "Z-score by parameter" : `${phaseLabel} window`}</h3>
-            <p class="small text-muted">${slot === "heatmap" ? "Color shows Z-score. Dots mark significant differences." : "Change the window to update your figures."}</p>
+        panel.innerHTML = `<h3 class="md-section-title">${slot === "heatmap" ? "Heatmap" : `${phaseLabel} window`}</h3>
+            <p class="small text-muted">${slot === "heatmap" ? "Compare both phases against your control." : "Change the window to update your figures."}</p>
             <div class="window-fields">
-            ${slot === "heatmap" ? `<label>Phase<select name="phase" class="form-select form-select-sm"><option value="exp">Exponential</option><option value="stat">Stationary</option></select></label><div>Window: <output data-role="window"></output></div>` :
+            ${slot === "heatmap" ? `<label>View<select name="heatmap-mode" class="form-select form-select-sm"><option value="relative">Change vs control (%)</option><option value="zscore">Z-score</option></select></label><label data-role="phase-selector">Phase<select name="phase" class="form-select form-select-sm"><option value="exp">Exponential</option><option value="stat">Stationary</option></select></label><div>Window: <output data-role="window"></output></div>` :
               `<label>Start (h)<input id="${slot}-window-start" name="start" type="number" min="0" step="any" class="form-control form-control-sm" value="${config.start}"></label>
                <label>End (h)<input id="${slot}-window-end" name="end" type="number" min="0" step="any" class="form-control form-control-sm" value="${config.end}"></label>`}
             <label class="window-stats-toggle"><input id="${slot}-stats" name="stats" type="checkbox"> Compare to control</label>
             <label>Control<select id="${slot}-control" name="control" class="form-select form-select-sm"></select></label>
+            <label>Test<select name="test_method" class="form-select form-select-sm"><option value="welch_holm">Welch + Holm</option><option value="anova_tukey">ANOVA + Tukey</option></select></label>
             <label>α<select name="alpha" class="form-select form-select-sm"><option value="0.05">0.05</option><option value="0.01">0.01</option><option value="0.001">0.001</option></select></label>
             <button class="btn-md-outlined" type="button" data-action="recalculate">Update</button></div>
+            ${slot !== "heatmap" ? `<details class="growth-options mt-3"><summary>Growth rate estimate</summary>
+              <div class="window-fields mt-2">
+              <label>Method<select id="${slot}-growth-method" name="growth-method" class="form-select form-select-sm"><option value="duration_weighted">Interval mean</option><option value="log_linear">Log-linear regression</option></select></label>
+              <label>Start (h)<input id="${slot}-growth-start" name="growth-start" type="number" min="0" step="any" class="form-control form-control-sm" value="${config.growth_start ?? config.start}"></label>
+              <label>End (h)<input id="${slot}-growth-end" name="growth-end" type="number" min="0" step="any" class="form-control form-control-sm" value="${config.growth_end ?? config.end}"></label></div></details>` : ""}
             <p class="small mt-2 mb-1" data-role="status" role="status" aria-live="polite"></p>
             <details class="window-coverage"><summary>Coverage notes</summary><ul class="small window-notes" data-role="notes"></ul></details>
-            <details class="window-comparisons d-none"><summary>Comparisons · Welch + Holm</summary>
-              <div class="table-responsive mt-2"><table class="table table-sm small"><thead><tr><th>Parameter</th><th>Clone</th><th>Control</th><th>n clone</th><th>n control</th><th>Difference</th><th>p</th><th>p Holm</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+            <details class="window-comparisons d-none"><summary>Comparisons</summary>
+              <div class="table-responsive mt-2"><table class="table table-sm small"><thead><tr><th>Parameter</th><th>Clone</th><th>Control</th><th>n clone</th><th>n control</th><th>Difference</th><th>p</th><th>p adjusted</th><th>Status</th></tr></thead><tbody></tbody></table></div>
             </details>`;
         const control = panel.querySelector('[name="control"]');
         for (const clone of results.info.clones) control.appendChild(new Option(clone, clone));
@@ -851,15 +876,25 @@ function setupWindowViews(views) {
         panel.querySelector('[name="stats"]').checked = config.stats_enabled;
         panel.querySelector('[name="alpha"]').value = String(config.alpha);
         panel.querySelector('[name="alpha"]').disabled = !config.stats_enabled;
-        if (slot === "heatmap") panel.querySelector('[name="phase"]').value = config.phase;
+        panel.querySelector('[name="test_method"]').value = config.test_method || "welch_holm";
+        if (slot === "heatmap") {
+            panel.querySelector('[name="phase"]').value = config.phase === "stat" ? "stat" : "exp";
+            panel.querySelector('[name="heatmap-mode"]').value = config.kind === "relative_heatmap" ? "relative" : "zscore";
+            panel.querySelector('[data-role="phase-selector"]').classList.toggle("d-none", config.kind === "relative_heatmap");
+        } else {
+            panel.querySelector('[name="growth-method"]').value = config.growth_method || "duration_weighted";
+            panel.querySelectorAll('[name="growth-start"], [name="growth-end"]').forEach(input => { input.disabled = config.growth_method !== "log_linear"; });
+        }
         panel.querySelectorAll("input, select").forEach(input => {
             input.addEventListener("change", () => {
-                if (["control", "stats", "alpha"].includes(input.name)) {
+                if (["control", "stats", "alpha", "test_method"].includes(input.name)) {
                     for (const other of document.querySelectorAll(`.window-controls [name="${input.name}"]`)) {
                         if (input.type === "checkbox") other.checked = input.checked;
                         else other.value = input.value;
                     }
                 }
+                if (input.name === "growth-method") panel.querySelectorAll('[name="growth-start"], [name="growth-end"]').forEach(el => { el.disabled = input.value !== "log_linear"; });
+                if (input.name === "heatmap-mode") panel.querySelector('[data-role="phase-selector"]').classList.toggle("d-none", input.value === "relative");
                 scheduleWindowUpdate(slot);
             });
             if (input.type === "number") input.addEventListener("input", () => scheduleWindowUpdate(slot, 350));
@@ -887,7 +922,9 @@ function scheduleWindowUpdate(slot, delay = 0) {
                 const panel = document.getElementById(`window-controls-${slot}`);
                 const settings = {stats_enabled: panel.querySelector('[name="stats"]').checked,
                     control: panel.querySelector('[name="control"]').value,
-                    alpha: Number(panel.querySelector('[name="alpha"]').value)};
+                    alpha: Number(panel.querySelector('[name="alpha"]').value),
+                    test_method: panel.querySelector('[name="test_method"]').value,
+                    ivcd_basis: document.getElementById("ivcd-basis").value};
                 const windows = {};
                 for (const phase of ["exp", "stat"]) {
                     const controls = document.getElementById(`window-controls-${phase}`);
@@ -897,9 +934,14 @@ function scheduleWindowUpdate(slot, delay = 0) {
                     if (!rawStart || !rawEnd || !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= end) {
                         throw new Error(`La ventana ${phase === "exp" ? "exponencial" : "estacionaria"} requiere 0 ≤ inicio < fin, en horas`);
                     }
-                    windows[phase] = {start, end};
+                    const growthMethod = controls.querySelector('[name="growth-method"]').value;
+                    const growthStart = growthMethod === "log_linear" ? controls.querySelector('[name="growth-start"]').value.trim() : String(start);
+                    const growthEnd = growthMethod === "log_linear" ? controls.querySelector('[name="growth-end"]').value.trim() : String(end);
+                    if (!growthStart || !growthEnd) throw new Error("Enter both growth window limits.");
+                    windows[phase] = {start, end, growth_method: growthMethod, growth_start: Number(growthStart), growth_end: Number(growthEnd)};
                 }
-                windows.heatmap = {phase: document.querySelector('#window-controls-heatmap [name="phase"]').value};
+                windows.heatmap = {phase: document.querySelector('#window-controls-heatmap [name="phase"]').value,
+                    mode: document.querySelector('#window-controls-heatmap [name="heatmap-mode"]').value};
                 pyodide.globals.set("_comparison_request_json", JSON.stringify({settings, windows, clone_order: results.info.clones}));
                 const proxy = await pyodide.runPythonAsync("update_comparison_views_json(_comparison_request_json)");
                 let response;
@@ -926,6 +968,7 @@ function applyComparisonViews(response) {
     results.info.comparison_settings = response.settings;
     results.info.palette = response.palette;
     results.info.base_palette = response.base_palette;
+    document.getElementById("analysis-control").value = response.settings.control;
     results.comparison_settings = response.settings;
     Object.assign(results.plots, response.plots);
     for (const slot of Object.keys(WINDOW_GALLERIES)) applyWindowView(slot, response.window_views[slot]);
@@ -962,9 +1005,16 @@ function applyWindowView(slot, view) {
     const panel = document.getElementById(`window-controls-${slot}`);
     const config = view.config;
     panel.querySelector('[data-role="status"]').textContent =
-        `${config.start} to ${config.end} h · ${config.stats_enabled ? `Welch vs ${config.control} · Holm · α=${config.alpha}` : "Statistics off"}`;
+        `${config.phase === "both" ? "Both phases" : `${config.start} to ${config.end} h`} · ${config.stats_enabled ? `${config.test} · α=${config.alpha}` : "Statistics off"}`;
     const output = panel.querySelector('[data-role="window"]');
-    if (output) output.textContent = `${config.start} to ${config.end} h`;
+    if (output) output.textContent = config.phase === "both"
+        ? `${config.exp_window.start} to ${config.exp_window.end} h / ${config.stat_window.start} to ${config.stat_window.end} h`
+        : `${config.start} to ${config.end} h`;
+    if (slot !== "heatmap") {
+        panel.querySelector('[name="growth-start"]').value = config.growth_start;
+        panel.querySelector('[name="growth-end"]').value = config.growth_end;
+    }
+    panel.querySelector(".window-comparisons summary").textContent = `Comparisons · ${config.test}`;
     const notes = panel.querySelector('[data-role="notes"]');
     notes.replaceChildren(...view.notes.map(note => {
         const li = document.createElement("li"); li.textContent = note; return li;
@@ -1010,7 +1060,7 @@ async function downloadZip() {
             zip.file(`windows/${slot}_replicate_summary.csv`, view.summary_csv);
             zip.file(`windows/${slot}_statistics.csv`, view.statistics_csv);
             zip.file(`windows/${slot}_settings.json`, JSON.stringify({config: view.config, notes: view.notes}, null, 2));
-            if (view.heatmap_csv) zip.file(`windows/${slot}_z_values.csv`, view.heatmap_csv);
+            if (view.heatmap_csv) zip.file(`windows/${slot}_${view.config.kind === "relative_heatmap" ? "percent_change" : "z_values"}.csv`, view.heatmap_csv);
         }
 
         const folders = {
@@ -1060,6 +1110,7 @@ async function specToPng(spec, width = 900, height = 500) {
     try {
         const exportLayout = { ...spec.layout, width, height, autosize: false };
         await Plotly.newPlot(tempDiv, spec.traces, exportLayout, { staticPlot: true });
+        await fitRelativeHeatmap(tempDiv);
         const dataUrl = await Plotly.toImage(tempDiv, { format: "png", width, height });
         return dataUrl.replace("data:image/png;base64,", "");
     } finally {
@@ -1102,7 +1153,7 @@ const PDF_GROUPS = [
     { key: "lines",        label: "Tendencias temporales",           icon: "show_chart"   },
     { key: "bars",         label: "Resumen fase exponencial",        icon: "bar_chart"    },
     { key: "stationary",   label: "Resumen fase estacionaria",       icon: "bar_chart"    },
-    { key: "heatmap",      label: "Heatmap Z",                       icon: "grid_on"      },
+    { key: "heatmap",      label: "Heatmap",                       icon: "grid_on"      },
     { key: "correlations", label: "Correlaciones",                   icon: "hub"          },
 ];
 

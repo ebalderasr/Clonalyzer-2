@@ -1,134 +1,119 @@
-# Ventanas, comparaciones contra control y heatmap
+# Ventanas, controles y comparaciones
 
-## Uso
+El análisis funciona con valores predeterminados. No requiere seleccionar un
+estimador, una prueba estadística ni una ventana antes de comenzar.
 
-La carga inicial no pide una fase exponencial. Las ventanas de resumen se eligen
-en sus pestañas de barras (inicialmente 0–96 h para exponencial). El inicio de
-alimentación es otro ajuste, exclusivo de Fed-batch: vacío usa las marcas
-`is_post_feed` de cada cultivo; una hora manual se aplica a todos los cultivos.
-Ese ajuste determina cuándo cambian los balances de concentración a masa,
-independientemente de las ventanas de resumen.
+## Valores predeterminados
 
-La citometría empieza plegada y desactivada. Al activarla se seleccionan canales;
-cerrar el panel conserva la selección. Desactivarla excluye sus columnas de la
-validación numérica y del cálculo, incluidas las correlaciones. Los canales no
-seleccionados también se omiten. Una selección activa sin canales se debe corregir
-o desactivar antes del análisis.
+- Tasas específicas por balance integral.
+- μ de fase como promedio de las tasas de intervalo ponderado por duración.
+- Ventana exponencial inicial de 0 a 96 h. La estacionaria comienza en 96 h.
+- Pruebas desactivadas. El método inicial es Welch con Holm y α = 0.05.
+- Heatmap de cambio porcentual respecto al control en ambas fases.
+- IVCD sobre intervalos biológicos.
 
-Una hora manual de alimentación no sustituye mediciones pre/post ni volúmenes.
-Si contradice una muestra post-feed anterior, el análisis lo indica. Si cae dentro
-de un intervalo sin una muestra posterior al alimento en ese límite, no se atribuye
-ese cambio al metabolismo: el intervalo se excluye y las integrales acumuladas
-quedan desconocidas. Las tasas de intervalos posteriores medidos siguen disponibles.
+Las ventanas son etiquetas de resumen, no una detección fisiológica automática.
+Los saltos de alimentación no cuentan como intervalos biológicos. El inicio del
+alimento se detecta desde `is_post_feed` por cultivo.
 
-Después de analizar el CSV aparecen tres pestañas:
+## Control y colores
 
-- **Barras exponencial:** parámetros de la ventana exponencial, con inicio y fin editables.
-- **Barras estacionaria:** los mismos parámetros para una ventana independiente.
-- **Heatmap Z:** perfiles de las clonas en la fase seleccionada. Sigue automáticamente
-  la ventana de la pestaña de barras correspondiente.
+El selector **Control** está encima de las figuras y también en las vistas de
+comparación. Se puede elegir cualquier clona, independientemente de su nombre.
+Al cargar datos se asigna inicialmente la primera clona. No se presupone WT.
 
-Cambiar un límite recalcula el resumen sin volver a cargar los datos. Solo se
-incluyen intervalos biológicos completos dentro de la ventana; no se interpolan
-mediciones en los límites. Una ventana sin intervalos válidos muestra un mensaje
-y no inventa parámetros. Los nombres de las fases son etiquetas elegidas por el
-usuario, no una detección automática de fase fisiológica.
+Al seleccionar otro control, aparece primero en barras y leyendas y recibe gris
+`#8f8d87`. Su color puede editarse después en **Figure options**, como el de
+cualquier clona. Esa edición persiste al modificar ventanas o estadísticas.
+Elegir un control diferente vuelve a asignar gris al nuevo control.
+Las paletas también aplican gris inicialmente y permiten ajustes posteriores.
 
-La casilla de estadística está **desactivada por defecto**.
-Al activarla se puede elegir cualquier clona del archivo como control y α=0.05,
-0.01 o 0.001. **Control, activación de estadística y α se comparten entre las tres
-pestañas:** modificarlos en una actualiza todas. Las ventanas exponencial y
-estacionaria conservan sus límites independientes.
-El control aparece siempre primero en barras, heatmap, series temporales,
-leyendas y comparaciones personalizadas. Las demás clonas conservan su orden
-relativo original. El control siempre es gris (`#8f8d87`), con cualquier paleta.
-Al cambiar de control, la clona anterior recupera su color. WT se elige como
-control inicial cuando está presente. La selección no activa las pruebas.
-Los cambios inválidos quedan señalados y bloquean la exportación hasta corregirlos,
-para evitar descargar resultados de una configuración anterior.
-El recálculo compartido es atómico: si una ventana es inválida, las tres vistas
-se señalan como pendientes y mantienen sus resultados anteriores hasta corregirla.
+El heatmap porcentual omite la columna del control, porque este es su referencia.
+Las demás columnas conservan el orden de las clonas del archivo. El Z-score sí
+incluye al control.
 
-## Unidad de análisis y prueba
+## Ventanas y μ
 
-Cada cultivo independiente (`Clone × Rep`) aporta un valor por parámetro.
-Para las tasas q se divide el balance total de consumo/producción entre la
-integral celular de los mismos intervalos. Los rendimientos son cocientes de
-totales con ambos componentes medidos, sujetos a consumo neto positivo superior
-al umbral configurado. μ y las derivadas de citometría conservan el peso por
-duración. Las barras muestran la media y la desviación estándar muestral entre cultivos.
-El [método de cálculo](calculos.md) detalla la base común para ventanas mixtas,
-las unidades, los mínimos iniciales de glucosa/glutamina y las columnas de auditoría.
-Los tiempos de muestreo no se cuentan como réplicas independientes.
-Las horas de cobertura y el número de intervalos se exportan por cultivo y parámetro.
-En rendimientos, indican pares medidos aunque su consumo no supere el umbral.
-Si faltan mediciones, dos cultivos pueden aportar coberturas diferentes de la
-misma ventana; esa limitación aparece en las notas y debe considerarse al interpretar.
+Exponencial y estacionaria tienen límites independientes. Solo entran intervalos
+completos. Una ventana vacía muestra resultados ausentes y no interpola límites.
 
-Cada clona se compara únicamente con el control mediante una prueba **t de Welch
-bilateral**, que no exige igualdad de varianzas entre grupos.
-Se requieren al menos dos cultivos medidos por grupo; si ambos grupos tienen
-varianza nula no se declara significancia. La tabla distingue resultados
-calculados, falta de réplicas y variación no estimable.
-Referencia: [SciPy: ttest_ind](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ttest_ind.html).
+**Growth rate estimate** ofrece dos opciones:
 
-Se aplica corrección **Holm**:
+- **Interval mean** conserva el promedio de μ por intervalo ponderado por horas.
+- **Log-linear regression** ajusta `ln(VCD)` frente al tiempo por `Clone × Rep`.
+  Usa solo muestras pre-feed positivas y medidas. Sus límites pueden ser distintos
+  de los de las tasas metabólicas. Con dos puntos se informa μ, pero no R².
 
-- En barras, la familia es el conjunto de clonas contra control de cada parámetro.
-- En el heatmap, la familia incluye todas las comparaciones de parámetros y clonas
-  mostradas. Por eso un p ajustado del heatmap puede diferir del de las barras.
+La ventana real de μ aparece en el título de su gráfica y en las columnas de
+exportación. Las tasas instantáneas del CSV no cambian al elegir este estimador.
+La regresión no modifica las tasas q ni los rendimientos.
 
-Las comparaciones previstas pero no calculables cuentan para el tamaño de la
-familia, conservando p ausente en la salida. Se utiliza `p ajustado < α` para
-marcar significancia. Referencia: [Holm en multipletests](https://www.statsmodels.org/stable/generated/statsmodels.stats.multitest.multipletests.html).
+## Pruebas estadísticas
 
-Las barras usan asteriscos (* <0.05, ** <0.01, *** <0.001), después de ajustar p.
-Las barras, réplicas y asteriscos usan posiciones numéricas explícitas con los
-nombres de las clonas como etiquetas. Esto evita que identificadores como `3E8`
-se interpreten como coordenadas numéricas y rompan la visualización al activar
-estadística. Las réplicas se desplazan ligeramente en horizontal para distinguirlas.
-El heatmap usa un punto discreto. La tabla incluye p original, p ajustado,
-tamaños de grupo y diferencia de medias. Una celda sin símbolo puede ser no
-significativa o no calculable; no constituye una prueba de igualdad.
+La unidad independiente es el cultivo, no cada tiempo medido. Las barras muestran
+media y DE muestral entre cultivos. Control, método de prueba, activación y α se
+comparten entre las vistas. Las ventanas de ambas fases siguen siendo independientes.
 
-## Valor Z
+**Welch + Holm** compara cada clona contra el control sin exigir varianzas iguales.
+En barras, Holm corrige las comparaciones de cada parámetro. En el heatmap
+porcentual corrige todos los parámetros, clonas y fases mostrados. En el Z-score
+corrige los parámetros y clonas de la fase seleccionada. Las comparaciones no
+calculables cuentan para el tamaño de familia y conservan p ausente.
 
-Para cada parámetro se calcula primero la media de los cultivos de cada clona.
-Luego se estandarizan esas medias entre las clonas medidas:
+**ANOVA + Tukey** realiza ANOVA de una vía y Tukey HSD sobre todas las parejas de
+clonas, por parámetro y fase. Las tablas visibles muestran las parejas contra el
+control. La corrección incluye todas las parejas, incluso las que no se muestran.
+Se requieren al menos dos cultivos medidos en cada grupo. Una comparación no
+calculable no se interpreta como igualdad.
 
-`Z = (media de la clona − media entre clonas) / DE entre medias de clonas`
+Las barras usan asteriscos sobre p ajustado. Los puntos del heatmap indican
+`p ajustado < α`. Colores y símbolos representan cosas distintas: magnitud y
+significancia, respectivamente. El CSV registra el método y la corrección.
 
-Se usa `ddof=0`; cada clona tiene el mismo peso en esta estandarización.
-La prueba estadística usa los valores por cultivo originales, no los Z.
-Una fila constante recibe Z=0. Con menos de dos clonas medidas, Z queda ausente.
-Los datos faltantes permanecen vacíos.
-Referencia: [SciPy: zscore](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.zscore.html).
+## Heatmap porcentual
 
-## Paletas
+Reproduce el formato de `cho-fedbatch-sfh/figuras/individuales/12_change_vs_wt`.
+Para cada fase y parámetro:
 
-El selector asigna colores a las clonas distintas del control. Este queda gris
-y primero en todas las barras, incluso con la estadística desactivada. Su color
-no se puede editar. Las demás clonas conservan sus selectores individuales.
-La paleta inicial usa los colores de `cho-fedbatch-sfh/scripts/estilo.py`.
-Se incluyen **Colors, Colorblind Safe, Floral, Waves, Starry, Pearl, Shades of Gray
-y Prism Light**, con valores RGB del [catálogo ggprism](https://github.com/csdaw/ggprism/blob/master/data-raw/colour-palettes.yml),
-que reproduce esquemas de Prism. [GraphPad describe los esquemas Floral,
-Colorblind Safe y los inspirados en arte](https://www.graphpad.com/support/faq/prism-color-schemes/).
-Si hay más clonas que colores, se informa de la repetición y se pueden ajustar
-los colores manualmente. Las marcas se mantienen opacas para preservar los colores.
+`cambio (%) = 100 × (media de clona − media de control) / |media de control|`
 
-Las paletas categóricas se aplican a las clonas. El heatmap conserva una escala
-divergente azul–blanco–rojo centrada en cero, porque sus colores representan Z.
+Las fases se muestran juntas. La escala azul, gris y roja satura en ±100%.
+El número impreso conserva el porcentaje real, incluso cuando supera esos límites.
+Las fichas sobre cada columna usan los colores de clona.
 
-## Exportación
+Una celda rayada no representa cero. Se deja ausente cuando falta el dato o la
+referencia no es estable: se requieren al menos dos cultivos y
+`|media del control| / DE > 2.48`. Un control constante y distinto de cero es válido.
+Ese umbral reproduce el filtro de SFH, definido para tres cultivos. Es un criterio
+de selección de la referencia, no una prueba general para cualquier tamaño muestral.
+La tabla exportada distingue referencia inestable y ausencia de datos de la clona.
 
-El ZIP conserva las figuras de ambas fases y el heatmap, junto con:
+El mapa usa μ, qGlc, qLac, qGln, qGlu y Y Lac/Glc cuando están disponibles.
+La ventana propia de μ se conserva en los datos del cursor y en los ajustes.
 
-- Resúmenes por cultivo de cada ventana.
-- Tablas de pruebas con p original y ajustado.
-- Z, medias, tamaños de grupo y significancia por celda.
-- Ventanas, controles, α, método y notas en JSON.
-- Balances e integrales de cada tasa; totales pareados y umbrales de cada rendimiento.
+**Z-score** permanece disponible como otra vista. Calcula
+`Z = (media de clona − media entre clonas) / DE entre medias`, con `ddof=0`.
+Una fila constante recibe cero. Con menos de dos clonas medidas, Z queda ausente.
 
-Las nuevas figuras también aparecen en el selector del informe PDF.
-Cambiar de paleta conserva las ventanas, el control compartido y las pruebas activadas.
+## Integral celular
+
+**Figure options → Cell integral** permite mostrar la IVCD sobre intervalos
+biológicos o sobre los extremos de las muestras pre-feed medidas. La segunda
+opción permite reproducir la integral descriptiva de SFH. Ambas usan trapecios,
+pero sus extremos difieren cuando una alimentación diluye la VCD.
+
+El CSV exporta ambas columnas. Esta opción cambia la figura de IVCD, no los
+normalizadores usados para calcular las tasas específicas.
+
+## Exportación y verificación
+
+ZIP y PDF usan las figuras y ajustes actuales. El ZIP incluye los resúmenes de
+ambas fases, pruebas, métodos, ventanas, ambas IVCD y valores del heatmap.
+Los porcentajes se guardan en `windows/heatmap_percent_change.csv` y los Z en
+`windows/heatmap_z_values.csv`, según la vista elegida.
+
+Una ventana inválida mantiene visibles los resultados anteriores y bloquea las
+exportaciones hasta corregirla. La actualización compartida es atómica.
+
+La [verificación contra SFH](reproduccion-sfh.md) documenta los ajustes y las
+comparaciones numéricas reproducibles.

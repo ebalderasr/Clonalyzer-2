@@ -216,8 +216,8 @@ class WindowViewTests(unittest.TestCase):
 
     def test_control_is_gray_first_in_both_bar_windows_after_every_palette_change(self):
         c.update_comparison_views_json(json.dumps(self.shared_request()))
-        for palette in [{"C": "#ff0000", "A": "#0000ff", "B": "#00ff00"},
-                        {"C": "#112233", "A": "#445566", "B": "#778899"}]:
+        for palette in [{"C": "#ff0000", "A": "#0000ff", "B": c.CONTROL_COLOR},
+                        {"C": "#112233", "A": "#445566", "B": c.CONTROL_COLOR}]:
             plots = c.regenerate_plots(json.dumps(palette))
             for family in ("bars", "stationary"):
                 for spec in plots[family].values():
@@ -243,20 +243,20 @@ class WindowViewTests(unittest.TestCase):
         self.assertEqual(restored["palette"]["A"], palette["A"])
         self.assertEqual(restored["palette"]["B"], c.CONTROL_COLOR)
 
-    def test_initial_wt_control_is_gray_and_first_without_statistics(self):
+    def test_initial_control_is_generic_and_can_be_changed_without_statistics(self):
         result = c.run_analysis(
             "t_hr,Clone,Rep,VCD,Glc_g_L\n"
             "0,A,1,1000000,5\n24,A,1,2000000,4\n"
             "0,WT,1,1000000,5\n24,WT,1,2000000,3\n",
             use_volume=False, fluor_channels="")
-        self.assertEqual(result["info"]["clones"], ["WT", "A"])
-        self.assertEqual(result["info"]["palette"]["WT"], c.CONTROL_COLOR)
+        self.assertEqual(result["info"]["clones"], ["A", "WT"])
+        self.assertEqual(result["info"]["palette"]["A"], c.CONTROL_COLOR)
         for view in result["window_views"].values():
-            self.assertEqual(view["config"]["control"], "WT")
+            self.assertEqual(view["config"]["control"], "A")
             self.assertFalse(view["config"]["stats_enabled"])
             self.assertEqual(view["statistics"], [])
         bars = result["plots"]["bars"]["09_qGlc_Exp"]
-        self.assertEqual(bars["layout"]["xaxis"]["ticktext"][0], "WT")
+        self.assertEqual(bars["layout"]["xaxis"]["ticktext"][0], "A")
 
 
 if __name__ == "__main__":

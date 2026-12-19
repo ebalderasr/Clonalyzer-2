@@ -25,7 +25,7 @@
   <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
-  <link rel="stylesheet" href="style.css?v=20261219-sfh-plots" />
+  <link rel="stylesheet" href="style.css?v=20261219-relative-heatmap" />
 </head>
 
 <body>
@@ -62,7 +62,7 @@
     <div class="workspace-heading">
       <div>
         <p class="eyebrow">CHO cultures / Kinetics &amp; metabolism</p>
-        <h2>Culture kinetics &amp;<br><em>clone comparison.</em></h2>
+        <h2>Culture kinetics &amp; <em>clone comparison.</em></h2>
         <p class="workspace-description">Upload your data. Choose a method. Compare your clones.</p>
       </div>
       <p class="workspace-note"><span class="local-indicator" aria-hidden="true"></span>Local analysis<br><span>Your data stays in your browser.</span></p>
@@ -449,6 +449,7 @@
 
       <!-- Action bar: Download + PDF + Analyze another -->
       <div class="md-action-bar">
+        <label class="analysis-control" for="analysis-control">Control<select id="analysis-control" class="form-select form-select-sm"></select></label>
         <button id="btn-download" class="btn-md-fab" onclick="downloadZip()">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -493,7 +494,7 @@
 
       <!-- Clone color pickers -->
       <details id="clone-colors-section" class="md-card d-none">
-        <summary>Figure appearance<span class="summary-meta">Clone colors &amp; palettes</span></summary>
+        <summary>Figure options<span class="summary-meta">Colors &amp; cell integral</span></summary>
         <div class="d-flex align-items-center gap-3 mb-3">
           <h2 class="md-card-title mb-0">Clone colors</h2>
           <button id="btn-apply-colors" class="btn-md-outlined"
@@ -507,6 +508,10 @@
           <select id="palette-select" class="form-select form-select-sm" style="max-width:280px;"></select>
           <div id="palette-swatches" class="palette-swatches" aria-label="Palette preview"></div>
         </div>
+        <label for="ivcd-basis" class="small">Cell integral</label>
+        <select id="ivcd-basis" class="form-select form-select-sm mb-3" style="max-width:280px;">
+          <option value="biological">Biological intervals</option><option value="measured">Measured samples</option>
+        </select>
         <p id="palette-note" class="small text-muted"></p>
         <div id="clone-color-pickers" class="d-flex flex-wrap gap-4"></div>
         <p class="small text-muted mt-2 mb-0">Adjust individual clone colors or choose a <a href="https://csdaw.github.io/ggprism/reference/prism_colour_pal.html" target="_blank" rel="noopener">Prism palette</a>.</p>
@@ -551,7 +556,7 @@
           </li>
           <li class="nav-item">
             <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-heatmap-pane" type="button" role="tab" id="nav-tab-heatmap-pane" aria-controls="tab-heatmap-pane" aria-selected="false">
-              <span class="material-icons tab-icon">grid_on</span>Heatmap Z
+              <span class="material-icons tab-icon">grid_on</span>Heatmap
             </button>
           </li>
           <li class="nav-item">
@@ -1057,7 +1062,8 @@
             sum of consumed/produced quantities divided by the cell integral over those same intervals.
             Batch uses concentration changes and IVCD. fed-batch uses amounts and ITVC throughout
             the summary, converting initial concentration-based intervals with their mean volume.
-            μ and fluorescence derivatives retain duration weighting and exclude feed dilution jumps.
+            Growth summaries use interval means by default. Log-linear regression has its own optional window.
+            Fluorescence derivatives retain duration weighting. Feed dilution jumps are excluded.
             Bars show mean ± sample SD across independent cultures. the heatmap and optional tests use
             these recalculated culture values.
           </p>
@@ -1112,6 +1118,16 @@
               </tbody>
             </table>
           </div>
+
+          <h6>Optional summary methods</h6>
+          <p>Growth summaries offer duration-weighted interval means or regression of ln(VCD) against time.
+            Regression uses pre-feed samples and an independent window. R² is reported only with three or more points.</p>
+          <p>Comparisons offer Welch with Holm or ANOVA with Tukey HSD over all clone pairs.
+            The default heatmap shows percentage changes relative to the selected control in both phases.
+            Z-score remains available. Colors saturate at ±100%, while cell labels retain actual percentages.
+            Hatched cells indicate missing data or an unstable control.</p>
+          <p>Cell integrals can display biological intervals or measured sample endpoints.
+            Both are exported. This display setting does not change rate normalization.</p>
 
           <h6>6.1 Lote mode: concentration-based (all intervals)</h6>
           <div class="eq-block">$$q_i = \frac{\Delta C_i}{\Delta IVCD}
@@ -1176,6 +1192,6 @@
   <!-- Bootstrap JS -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <!-- App -->
-  <script src="app.js?v=20261219-sfh-plots"></script>
+  <script src="app.js?v=20261219-relative-heatmap"></script>
 </body>
 </html>

@@ -195,7 +195,7 @@ en pmol C o pmol C/L. Los resúmenes añaden, según el parámetro:
 - `_balance_total` y `_cell_integral`, para reproducir q.
 - `_numerator_total`, `_denominator_total` y `_denominator_threshold`, para reproducir Y.
 - `_n_intervals` y `_coverage_h`, para conocer los datos utilizados.
-- `_estimator`: `integral_ratio`, `ratio_of_totals` o `duration_weighted`.
+- `_estimator`: `integral_ratio`, `ratio_of_totals`, `duration_weighted` o `log_linear_regression`.
 
 En un rendimiento filtrado, la cobertura refleja los pares medidos aunque el
 resultado sea ausente; no demuestra consumo cuantificable. Los ajustes y notas
@@ -204,16 +204,22 @@ volver a analizar; cambiar una ventana recalcula automáticamente sus balances.
 
 En el ZIP, los archivos `windows/exp_replicate_summary.csv` y
 `windows/stat_replicate_summary.csv` contienen las ventanas elegidas en las pestañas,
-con sus límites explícitos. `data_exp_phase_summary.csv` conserva el resumen inicial
-por compatibilidad (0–96 h en la interfaz); no sustituye al resumen de una ventana
-editada después del análisis. `data_kinetics_processed.csv` contiene los intervalos.
+con sus límites explícitos. `data_exp_phase_summary.csv` refleja la ventana exponencial actual
+en la exportación del navegador. `data_kinetics_processed.csv` contiene los intervalos.
 
-Las barras, el heatmap Z y sus pruebas se recalculan con estos valores por cultivo.
-Las pruebas siguen siendo Welch bilateral contra control con Holm, según la
-[guía de comparaciones](comparaciones.md); adoptar los balances SFH no cambia
-la prueba a ANOVA/Tukey. Los valores, p y símbolos pueden cambiar respecto a una
-versión que promediaba tasas o rendimientos por horas. Reanaliza el CSV original
-para actualizar las exportaciones anteriores.
+Las barras y los heatmaps usan estos valores por cultivo. Welch con Holm sigue
+siendo el método de prueba inicial. ANOVA con Tukey HSD está disponible como
+alternativa explícita. μ conserva el promedio por intervalos como opción inicial
+y ofrece regresión log-lineal sobre muestras pre-feed, con una ventana propia.
+No se alteran las tasas instantáneas al cambiar estas opciones.
+
+La IVCD biológica conserva su definición. `IVCD_measured_cum_cells_h_per_mL`
+añade una integral descriptiva sobre muestras pre-feed medidas. Se elige cuál
+mostrar en Figure options. Esta elección no cambia la exposición usada por q.
+
+El heatmap inicial muestra cambios porcentuales contra el control en ambas fases.
+Z-score permanece disponible. Véanse la [guía de comparaciones](comparaciones.md)
+y la [verificación contra SFH](reproduccion-sfh.md).
 
 Como comprobación de regresión del ejemplo SFH completo, usando las mismas
 ventanas 0–72 h y 96–288 h, las tasas por intervalo se mantienen y los resúmenes
