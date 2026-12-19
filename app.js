@@ -222,8 +222,10 @@ document.addEventListener("DOMContentLoaded", () => {
     elFluorCellROX       = document.getElementById("fluor-cellrox");
     document.getElementById("process-cytometry").addEventListener("change", updateCytometrySettings);
     document.querySelectorAll(".fluor-check").forEach(input => input.addEventListener("change", updateCytometrySettings));
+    document.getElementById("phase-method").addEventListener("change", updatePhaseMethodHint);
     updateFedbatchSettings();
     updateCytometrySettings();
+    updatePhaseMethodHint();
 
     elAnalyzeBtn.addEventListener("click", () => {
         if (selectedFile) handleFile(selectedFile);
@@ -239,6 +241,18 @@ function updateFedbatchSettings() {
     const settings = document.getElementById("fedbatch-settings");
     settings.classList.toggle("d-none", !fedbatch);
     settings.querySelectorAll("input, select").forEach(input => { input.disabled = !fedbatch; });
+}
+
+const PHASE_METHOD_HINTS = {
+    integral: "Each rate is its own measured balance divided by the matching cell exposure; " +
+        "each yield is a ratio of paired totals.",
+    duration_weighted: "Each parameter is the mean of its interval values, weighted by interval " +
+        "duration. Kept to reproduce analyses made before December 2026.",
+};
+
+function updatePhaseMethodHint() {
+    const select = document.getElementById("phase-method");
+    document.getElementById("phase-method-hint").textContent = PHASE_METHOD_HINTS[select.value] || "";
 }
 
 function updateCytometrySettings() {
@@ -319,8 +333,8 @@ async function ensurePlotly() {
                 if (window.Plotly?.newPlot) return;
             } catch (err) { console.warn("Could not load Plotly:", src); }
         }
-        throw new Error("No se pudo cargar Plotly para dibujar las gráficas. Reintenta la carga; " +
-            "si publicas la app, incluye la carpeta vendor junto a index.html.");
+        throw new Error("Could not load Plotly to draw the charts. Retry loading; " +
+            "if you publish the app, ship the vendor folder next to index.html.");
     })();
     try { await plotlyLoadPromise; }
     finally { plotlyLoadPromise = null; }
@@ -434,7 +448,7 @@ async function handleFile(file) {
             const raw = document.getElementById(id).value.trim();
             const value = Number(raw);
             if (!raw || !Number.isFinite(value) || value < 0) {
-                throw new Error("Los umbrales de consumo para rendimientos deben ser números finitos ≥ 0.");
+                throw new Error("Yield consumption thresholds must be finite numbers ≥ 0.");
             }
             return value;
         });
@@ -447,7 +461,7 @@ async function handleFile(file) {
             if (elFluorTMRM?.checked)    fluorParts.push("TMRM");
             if (elFluorBODIPY?.checked)  fluorParts.push("BODIPY");
             if (elFluorCellROX?.checked) fluorParts.push("CellROX");
-            if (!fluorParts.length) throw new Error("Selecciona al menos un canal de citometría o desactiva su procesamiento.");
+            if (!fluorParts.length) throw new Error("Select at least one cytometry channel, or turn cytometry off.");
         }
         const fluorChannels = fluorParts.length ? fluorParts.join(",") : "";
 
@@ -530,24 +544,23 @@ function displayResults(r) {
     const batchWarnNote = document.getElementById("batch-postfeed-warning-note");
     const modeWarnings = r.info.mode_warnings || [];
     if (modeWarnings.length > 0) {
-        batchWarnTitle.textContent = "Fed-batch solicitado, pero no se pudo aplicar la corrección";
+        batchWarnTitle.textContent = "Fed-batch requested, but the correction could not be applied";
         batchWarnText.textContent = modeWarnings.join(" ");
         batchWarnNote.innerHTML =
-            `Se entregaron resultados en modo <strong>Batch</strong>. ` +
-            `Agrega <code>Vol_mL</code> y una columna <code>is_post_feed</code> válida ` +
-            `para habilitar la corrección por alimentación.`;
+            `Results were produced in <strong>Batch</strong> mode. ` +
+            `Add <code>Vol_mL</code> and a valid <code>is_post_feed</code> column ` +
+            `to enable the feed correction.`;
         batchWarn?.classList.remove("d-none");
     } else if (r.info.batch_postfeed_warning) {
         const n = r.info.n_postfeed_rows || 0;
-        batchWarnTitle.textContent = "Datos post-alimentación detectados en modo Batch";
+        batchWarnTitle.textContent = "Post-feed rows detected while running in Batch mode";
         batchWarnText.textContent =
-            `Se detectaron ${n} fila${n !== 1 ? "s" : ""} con is_post_feed = TRUE en el CSV, ` +
-            `pero el análisis se ejecutó en modo Batch. Las tasas se calcularon usando ` +
-            `concentraciones, sin corregir el efecto de dilución del alimento.`;
+            `${n} row${n !== 1 ? "s" : ""} with is_post_feed = TRUE were found in the CSV, ` +
+            `but the analysis ran in Batch mode. Rates were computed from concentrations, ` +
+            `without correcting for dilution by the feed.`;
         batchWarnNote.innerHTML =
-            `Para corregir el efecto de dilución del alimento considera usar el modo ` +
-            `<strong>Fed-batch</strong>, que aplica balance de masas a partir del primer ` +
-            `evento de alimentación.`;
+            `To correct for dilution by the feed, consider <strong>Fed-batch</strong> mode, ` +
+            `which applies mass balances from the first feed event onwards.`;
         batchWarn?.classList.remove("d-none");
     } else {
         batchWarn?.classList.add("d-none");
@@ -932,7 +945,7 @@ function scheduleWindowUpdate(slot, delay = 0) {
                     const rawEnd = controls.querySelector('[name="end"]').value;
                     const start = Number(rawStart), end = Number(rawEnd);
                     if (!rawStart || !rawEnd || !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= end) {
-                        throw new Error(`La ventana ${phase === "exp" ? "exponencial" : "estacionaria"} requiere 0 ≤ inicio < fin, en horas`);
+                        throw new Error(`The ${phase === "exp" ? "exponential" : "stationary"} window requires 0 ≤ start < end, in hours`);
                     }
                     const growthMethod = controls.querySelector('[name="growth-method"]').value;
                     const growthStart = growthMethod === "log_linear" ? controls.querySelector('[name="growth-start"]').value.trim() : String(start);
@@ -1149,12 +1162,12 @@ function logoDataUrl(size = 80) {
 }
 
 const PDF_GROUPS = [
-    { key: "scatter",      label: "Dispersión (µ, q, rendimientos)", icon: "scatter_plot" },
-    { key: "lines",        label: "Tendencias temporales",           icon: "show_chart"   },
-    { key: "bars",         label: "Resumen fase exponencial",        icon: "bar_chart"    },
-    { key: "stationary",   label: "Resumen fase estacionaria",       icon: "bar_chart"    },
-    { key: "heatmap",      label: "Heatmap",                       icon: "grid_on"      },
-    { key: "correlations", label: "Correlaciones",                   icon: "hub"          },
+    { key: "scatter",      label: "Scatter (per-replicate values)",  icon: "scatter_plot" },
+    { key: "lines",        label: "Time trends (mean ± SD)",        icon: "show_chart"   },
+    { key: "bars",         label: "Exponential phase summary",       icon: "bar_chart"    },
+    { key: "stationary",   label: "Stationary phase summary",        icon: "bar_chart"    },
+    { key: "heatmap",      label: "Heatmap",                         icon: "grid_on"      },
+    { key: "correlations", label: "Correlations",                    icon: "hub"          },
 ];
 
 function openPdfModal() {
@@ -1212,7 +1225,7 @@ async function generatePdf() {
     const checked = [...document.querySelectorAll('#pdf-chart-list input[type="checkbox"]:checked')];
 
     if (checked.length === 0) {
-        alert("Selecciona al menos una gráfica.");
+        alert("Select at least one chart.");
         return;
     }
 
@@ -1230,8 +1243,8 @@ async function generatePdf() {
 
         const logo = logoDataUrl(120);
         const info = results?.info ?? {};
-        const date = new Date().toLocaleDateString("es-MX", { dateStyle: "long" });
-        const modeLabel = info.scenario === "variable_volume" ? "Lote alimentado" : "Lote";
+        const date = new Date().toLocaleDateString("en-GB", { dateStyle: "long" });
+        const modeLabel = info.scenario === "variable_volume" ? "Fed-batch" : "Batch";
         const cloneList = (info.clones ?? []).join(", ") || "—";
 
         // ── Title page ─────────────────────────────────────────────────────────
@@ -1247,20 +1260,20 @@ async function generatePdf() {
         doc.text("Clonalyzer", W / 2, 72, { align: "center" });
         doc.setFontSize(13);
         doc.setTextColor(80, 80, 80);
-        doc.text("Reporte de cinética de cultivo celular", W / 2, 82, { align: "center" });
+        doc.text("Cell culture kinetics report", W / 2, 82, { align: "center" });
 
         doc.setFontSize(11);
         const meta = [
-            `Fecha: ${date}`,
+            `Date: ${date}`,
             `Clones: ${cloneList}`,
-            `Réplicas: ${info.n_reps ?? "—"}   ·   Puntos de tiempo: ${info.n_timepoints ?? "—"}`,
-            `Modo de cálculo: ${modeLabel}`,
+            `Replicates: ${info.n_reps ?? "—"}   ·   Timepoints: ${info.n_timepoints ?? "—"}`,
+            `Culture mode: ${modeLabel}`,
         ];
         meta.forEach((line, i) => doc.text(line, W / 2, 97 + i * 8, { align: "center" }));
 
         doc.setFontSize(9);
         doc.setTextColor(160, 160, 160);
-        doc.text("Generado con Clonalyzer · github.com/ebalderasr/Clonalyzer-2", W / 2, H - 8, { align: "center" });
+        doc.text("Generated with Clonalyzer 2 · github.com/ebalderasr/Clonalyzer-2", W / 2, H - 8, { align: "center" });
 
         // ── Chart pages ────────────────────────────────────────────────────────
         let done = 0;
@@ -1271,7 +1284,7 @@ async function generatePdf() {
             if (!spec) continue;
 
             done++;
-            btn.textContent = `Generando… ${done}/${checked.length}`;
+            btn.textContent = `Generating ${done}/${checked.length}…`;
 
             const b64 = await specToPng(spec, 900, 500);
             doc.addPage();
@@ -1310,11 +1323,11 @@ async function generatePdf() {
         closePdfModal();
 
     } catch (err) {
-        alert("Error generando PDF: " + err.message);
+        alert("Error generating PDF: " + err.message);
         console.error(err);
     } finally {
         btn.disabled = false;
-        btn.innerHTML = `<span class="material-icons" style="font-size:18px;">picture_as_pdf</span> PDF completo`;
+        btn.innerHTML = `<span class="material-icons" style="font-size:18px;">picture_as_pdf</span> Full PDF`;
     }
 }
 
@@ -1323,7 +1336,7 @@ async function generateCompactPdf() {
     const checked = [...document.querySelectorAll('#pdf-chart-list input[type="checkbox"]:checked')];
 
     if (checked.length === 0) {
-        alert("Selecciona al menos una gráfica.");
+        alert("Select at least one chart.");
         return;
     }
 
@@ -1350,8 +1363,8 @@ async function generateCompactPdf() {
         const logo = logoDataUrl(120);
         const info = results?.info ?? {};
         const cloneList  = (info.clones ?? []).join(", ") || "—";
-        const modeLabel  = info.scenario === "variable_volume" ? "Lote alimentado" : "Lote";
-        const date       = new Date().toLocaleDateString("es-MX", { dateStyle: "long" });
+        const modeLabel  = info.scenario === "variable_volume" ? "Fed-batch" : "Batch";
+        const date       = new Date().toLocaleDateString("en-GB", { dateStyle: "long" });
 
         // Collect all selected chart specs in order
         const allCharts = [];
@@ -1412,7 +1425,7 @@ async function generateCompactPdf() {
                 const y   = startY + row * (cellH + gapY);
 
                 done++;
-                btn.textContent = `Generando… ${done}/${allCharts.length}`;
+                btn.textContent = `Generating ${done}/${allCharts.length}…`;
 
                 // Chart label
                 doc.setFontSize(6.5);
@@ -1437,11 +1450,11 @@ async function generateCompactPdf() {
         closePdfModal();
 
     } catch (err) {
-        alert("Error generando PDF compacto: " + err.message);
+        alert("Error generating the compact PDF: " + err.message);
         console.error(err);
     } finally {
         btn.disabled = false;
-        btn.innerHTML = `<span class="material-icons" style="font-size:18px;">auto_stories</span> PDF compacto`;
+        btn.innerHTML = `<span class="material-icons" style="font-size:18px;">auto_stories</span> Compact PDF`;
     }
 }
 

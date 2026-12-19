@@ -123,7 +123,7 @@ class IntegralSummaryTests(unittest.TestCase):
     def test_limits_are_validated_and_exported_to_all_comparison_views(self):
         text = dataset([sample(0), sample(24), sample(48)])
         for value in [-1, np.nan, np.inf]:
-            with self.assertRaisesRegex(ValueError, "umbrales"):
+            with self.assertRaisesRegex(ValueError, "thresholds"):
                 c.run_analysis(text, min_delta_glucose=value)
         result = c.run_analysis(text, min_delta_glucose=.2, min_delta_glutamine=.03)
         self.assertEqual(result["info"]["yield_limits"]["min_delta_glucose_g_L"], .2)

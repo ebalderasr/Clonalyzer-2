@@ -3,7 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Clonalyzer | Culture Kinetics</title>
+  <title>Clonalyzer 2 · CHO culture kinetics</title>
+  <meta name="description" content="Browser-based kinetics analysis for CHO batch and fed-batch cultures: specific rates, metabolic yields, cell integrals and clone comparison from a single CSV. Runs locally, no upload." />
+  <meta name="author" content="Emiliano Balderas Ramírez" />
+  <meta name="color-scheme" content="light" />
+  <meta name="theme-color" content="#1a73e8" />
+  <link rel="canonical" href="https://ebalderasr.github.io/Clonalyzer-2/" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='%231a73e8' stroke-width='2.4'%3E%3Cpath d='M5 4v23h23'/%3E%3Cpath d='M8 23c5 0 4-7 9-7s3-9 10-10'/%3E%3C/g%3E%3Ccircle cx='12' cy='20' r='2.6' fill='%231a73e8'/%3E%3Ccircle cx='22' cy='10' r='2.6' fill='%231a73e8'/%3E%3C/svg%3E" />
+
+  <!-- Link preview -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="HostCell Lab Suite" />
+  <meta property="og:title" content="Clonalyzer 2 · CHO culture kinetics" />
+  <meta property="og:description" content="Drop one CSV and get specific rates, metabolic yields, cell integrals and clone comparison for CHO batch and fed-batch cultures. Runs entirely in your browser." />
+  <meta property="og:url" content="https://ebalderasr.github.io/Clonalyzer-2/" />
+  <meta property="og:image" content="https://ebalderasr.github.io/Clonalyzer-2/Fig/F1.png" />
+  <meta name="twitter:card" content="summary_large_image" />
 
   <!-- Bootstrap 5 (CSS for modal + tabs JS) -->
   <link rel="stylesheet"
@@ -25,7 +40,7 @@
   <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
-  <link rel="stylesheet" href="style.css?v=20261219-relative-heatmap" />
+  <link rel="stylesheet" href="style.css?v=20261219-identity" />
 </head>
 
 <body>
@@ -264,7 +279,7 @@
           <div class="csv-footnotes">
             <span><strong>Row 1:</strong> descriptive labels: any text, ignored by the analyzer.</span>
             <span><strong>Header:</strong> exact column names (case-sensitive), in row 1 or 2.</span>
-            <span><strong>Data:</strong> one row per sample. one pre/post pair per clone, replicate and time is allowed.</span>
+            <span><strong>Data:</strong> one row per sample. One pre/post pair per clone, replicate and time is allowed.</span>
           </div>
 
         </div>
@@ -342,17 +357,25 @@
            alimentado, así que el selector hace falta en los dos modos. -->
       <div id="phase-method-settings" class="settings-group">
         <div class="settings-group-title">Phase rates</div>
+        <p class="settings-group-context">How a phase is condensed from its intervals. Applies to both culture modes.</p>
         <label for="phase-method" class="visually-hidden">Phase rate estimator</label>
         <select id="phase-method" class="form-select form-select-sm">
-          <option value="integral" selected>Integral balance (recommended)</option>
-          <option value="duration_weighted">Duration-weighted mean (legacy)</option>
+          <option value="integral" selected>Integral balance &mdash; recommended</option>
+          <option value="duration_weighted">Duration-weighted mean &mdash; legacy</option>
         </select>
-        <p class="settings-group-context mt-2">Set phase windows in the results.</p>
-        <details class="method-explanation"><summary>Compare estimators</summary>
-          <p class="settings-group-context">The integral method divides the measured balance by cell exposure.
-            The legacy method averages interval rates by duration.</p>
-          <a href="docs/calculos.md" target="_blank" rel="noopener" class="small">Calculation method ↗</a>
+        <p id="phase-method-hint" class="method-hint"></p>
+        <details class="method-explanation"><summary>Why this choice matters</summary>
+          <p class="settings-group-context">Only the integral method closes the balance: the phase rate
+            multiplied by the phase cell exposure returns the substrate the culture actually consumed.
+            The two methods diverge whenever cell exposure per hour changes between intervals, which
+            happens in any growing culture &mdash; batch as well as fed-batch.</p>
+          <p class="settings-group-context">&mu; and the cytometry derivatives are duration-weighted under
+            both methods: they are not balances over a consumed quantity, so they have no integral form.</p>
+          <p class="settings-group-context">The <code>*_estimator</code> column of every exported CSV records
+            which method produced each parameter.</p>
+          <a href="docs/calculos.md" target="_blank" rel="noopener" class="small">Calculation reference &#8599;</a>
         </details>
+        <p class="settings-group-context mt-3">Phase windows are chosen in the results, after the analysis.</p>
       </div>
 
       <details id="yield-options" class="settings-group">
@@ -753,19 +776,78 @@
   <!-- ── Footer ─────────────────────────────────────────────────────────────── -->
   <footer class="hc-footer">
     <div class="hc-footer-inner">
-      <div class="hc-footer-suite">
-        <span class="hc-footer-name">HostCell Lab Suite</span>
-        <span class="hc-footer-slogan">Tools for cell culture research</span>
+
+      <div class="hc-footer-identity">
+        <div class="hc-footer-mark">
+          <span class="hc-footer-mark-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M5 4v23h23"/><path d="M8 23c5 0 4-7 9-7s3-9 10-10"/>
+              <circle cx="12" cy="20" r="2" fill="currentColor" stroke="none"/>
+              <circle cx="22" cy="10" r="2" fill="currentColor" stroke="none"/>
+            </svg>
+          </span>
+          <span class="hc-footer-wordmark">Clonalyzer<span class="hc-footer-wordmark-v">2</span></span>
+        </div>
+        <p class="hc-footer-pitch">
+          Kinetics for CHO batch and fed-batch culture: specific rates, metabolic
+          yields, cell integrals and clone comparison, computed from one CSV.
+        </p>
+        <p class="hc-footer-privacy">
+          <span class="local-indicator" aria-hidden="true"></span>
+          Runs entirely in your browser. No upload, no account, no tracking.
+        </p>
+        <p class="hc-footer-stack">Pyodide · pandas · SciPy · Plotly</p>
       </div>
-      <span class="hc-footer-author">© Emiliano Balderas Ramírez</span>
-      <a href="https://github.com/ebalderasr/Clonalyzer-2" class="hc-footer-github"
-         target="_blank" rel="noopener noreferrer">
-        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15"
-             viewBox="0 0 24 24" fill="currentColor" aria-label="GitHub">
-          <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/>
-        </svg>
-        GitHub
-      </a>
+
+      <nav class="hc-footer-nav" aria-label="Documentation and project links">
+        <div class="hc-footer-col">
+          <h2 class="hc-footer-col-title">Methods</h2>
+          <ul>
+            <li><button type="button" class="hc-footer-link-btn" data-bs-toggle="modal" data-bs-target="#methodsModal">How it calculates</button></li>
+            <li><a href="docs/calculos.md" target="_blank" rel="noopener">Calculation reference</a></li>
+            <li><a href="docs/comparaciones.md" target="_blank" rel="noopener">Comparing clones</a></li>
+            <li><a href="docs/reproduccion-sfh.md" target="_blank" rel="noopener">Validation dataset</a></li>
+          </ul>
+        </div>
+        <div class="hc-footer-col">
+          <h2 class="hc-footer-col-title">Project</h2>
+          <ul>
+            <li><a href="https://github.com/ebalderasr/Clonalyzer-2" target="_blank" rel="noopener noreferrer">Source code</a></li>
+            <li><a href="https://github.com/ebalderasr/Clonalyzer-2/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Changelog</a></li>
+            <li><a href="https://github.com/ebalderasr/Clonalyzer-2/issues" target="_blank" rel="noopener noreferrer">Report an issue</a></li>
+            <li><a href="https://github.com/ebalderasr/Clonalyzer-2/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a></li>
+          </ul>
+        </div>
+        <div class="hc-footer-col">
+          <h2 class="hc-footer-col-title">Lab suite</h2>
+          <ul>
+            <li><a href="https://www.hostcell.app" target="_blank" rel="noopener noreferrer">HostCell Lab Suite</a></li>
+            <li><a href="https://github.com/ebalderasr/CellSplit" target="_blank" rel="noopener noreferrer">CellSplit</a></li>
+            <li><a href="https://github.com/ebalderasr/CellBlock" target="_blank" rel="noopener noreferrer">CellBlock</a></li>
+          </ul>
+        </div>
+      </nav>
+
+      <div class="hc-footer-author-card">
+        <p class="hc-footer-col-title">Built by</p>
+        <p class="hc-footer-person">Emiliano Balderas Ramírez</p>
+        <p class="hc-footer-role">Bioengineer · PhD candidate in Biochemical Sciences</p>
+        <p class="hc-footer-affil">Instituto de Biotecnología, UNAM</p>
+        <div class="hc-footer-social">
+          <a href="https://github.com/ebalderasr" target="_blank" rel="noopener noreferrer"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/></svg> GitHub</a>
+          <a href="https://www.linkedin.com/in/emilianobalderas/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="hc-footer-base">
+      <p class="hc-footer-cite">
+        <span class="hc-footer-cite-label">Cite</span>
+        Balderas Ramírez, E. <em>Clonalyzer 2: browser-based kinetics analysis for CHO cell culture.</em>
+        github.com/ebalderasr/Clonalyzer-2
+      </p>
+      <p class="hc-footer-copy">© Emiliano Balderas Ramírez · Released under the MIT License</p>
     </div>
   </footer>
 
@@ -787,19 +869,19 @@
           <p>
             Clonalyzer processes time-series measurements from mammalian cell culture
             experiments and computes specific kinetic rates using trapezoid integration.
-            Two culture modes are available: selected by the user before analysis:
+            Two culture modes are available, selected before the analysis runs:
           </p>
           <ul>
             <li>
-              <span class="tag-batch">Lote</span>
+              <span class="tag-batch">Batch</span>
              : concentration-based throughout. Rates normalized by
-              IVCD (Integral Viable Cell Density). Default mode. does not require
+              IVCD (Integral Viable Cell Density). Default mode. Does not require
               <code>Vol_mL</code>.
             </li>
             <li>
-              <span class="tag-fedbatch">Lote alimentado</span>
+              <span class="tag-fedbatch">Fed-batch</span>
              : hybrid approach. Concentration-based during the initial batch phase
-              (before the first feed event). mass-balance from the first feed event
+              (before the first feed event), then mass-balance from the first feed event
               onwards, using <code>Vol_mL</code> and <code>is_post_feed</code>.
               Rates in the fed-batch phase are normalized by
               ITVC (Integral Total Viable Cells).
@@ -813,7 +895,7 @@
           <p>
             Headers are detected in row 1 or 2, with comma, semicolon or tab delimiters.
             Only t_hr, Clone, Rep and VCD are mandatory. Missing measurements stay
-            missing. invalid numbers, infinite values and ambiguous duplicate samples
+            missing. Invalid numbers, infinite values and ambiguous duplicate samples
             produce a validation error. European decimal commas are accepted.
             Clone and replicate identifiers are preserved as text.
           </p>
@@ -831,7 +913,7 @@
             require both endpoints to be measured. Missing glutamate after a feed
             is not inferred without feed composition. Carbon metrics require all
             components measured somewhere in the dataset to be available in the
-            interval. after an unknown interval, cumulative carbon remains unknown.
+            interval. After an unknown interval, cumulative carbon remains unknown.
           </p>
 
           <h6>2.4 Sorting</h6>
@@ -894,11 +976,11 @@
             <code>is_post_feed = FALSE</code></strong>.
           </p>
           <p>
-            All other transitions: including post-feed → next pre-feed: are used
-            normally. In <span class="tag-fedbatch">Lote alimentado</span> mode,
+            All other transitions, including post-feed → next pre-feed, are used
+            normally. In <span class="tag-fedbatch">Fed-batch</span> mode,
             the mass-balance approach ($M = C \times V$) accounts for any remaining
             dilution once the fed-batch phase has started. In
-            <span class="tag-batch">Lote</span> mode, all transitions use
+            <span class="tag-batch">Batch</span> mode, all transitions use
             concentration-based calculations regardless of volume.
           </p>
 
@@ -926,11 +1008,11 @@
             actively dividing. VCD is independent of volume changes.
           </p>
 
-          <h6>4.2 Concentration-based calculations: Lote mode and batch phase of Lote alimentado</h6>
+          <h6>4.2 Concentration-based calculations: Batch mode and the batch phase of Fed-batch</h6>
           <p>
-            Used for <strong>all</strong> intervals in <span class="tag-batch">Lote</span>
+            Used for <strong>all</strong> intervals in <span class="tag-batch">Batch</span>
             mode, and for intervals <em>before the first feed event</em> in
-            <span class="tag-fedbatch">Lote alimentado</span> mode. During this phase the
+            <span class="tag-fedbatch">Fed-batch</span> mode. During this phase the
             culture volume only decreases due to sampling, so concentration changes are a
             faithful proxy for cellular activity. No volume data are needed.
           </p>
@@ -978,9 +1060,9 @@
             initially 0.1 g/L for glucose and 0.05 mM for glutamine per interval.
             These are SFH defaults, not instrument precision specifications. Rates q remain available.</p>
 
-          <h6>4.3 Mass-balance calculations: fed-batch phase of Lote alimentado</h6>
+          <h6>4.3 Mass-balance calculations: fed-batch phase of Fed-batch</h6>
           <p>
-            Used in <span class="tag-fedbatch">Lote alimentado</span> mode
+            Used in <span class="tag-fedbatch">Fed-batch</span> mode
             <strong>from the first feed event onwards</strong> (i.e. from the first interval
             that starts at a row where <code>is_post_feed = TRUE</code>).
             Once feeding begins, a bolus of concentrated medium dilutes metabolites and
@@ -1060,11 +1142,11 @@
             sample in each culture and determines the balance method independently of these windows.
             Each culture contributes one integral estimate from complete biological intervals:
             sum of consumed/produced quantities divided by the cell integral over those same intervals.
-            Batch uses concentration changes and IVCD. fed-batch uses amounts and ITVC throughout
+            Batch uses concentration changes and IVCD. Fed-batch uses amounts and ITVC throughout
             the summary, converting initial concentration-based intervals with their mean volume.
             Growth summaries use interval means by default. Log-linear regression has its own optional window.
             Fluorescence derivatives retain duration weighting. Feed dilution jumps are excluded.
-            Bars show mean ± sample SD across independent cultures. the heatmap and optional tests use
+            Bars show mean ± sample SD across independent cultures. The heatmap and optional tests use
             these recalculated culture values.
           </p>
           <div class="eq-block">$$q_{\mathrm{phase}} = K\,\frac{\sum_i \Delta A_i}{\sum_i E_i}
@@ -1099,13 +1181,13 @@
               </thead>
               <tbody>
                 <tr>
-                  <td rowspan="1"><span class="tag-batch">Lote</span></td>
+                  <td rowspan="1"><span class="tag-batch">Batch</span></td>
                   <td>All intervals</td>
                   <td>IVCD (cells·h/mL)</td>
                   <td>$q_i = \Delta C_i\,/\,\Delta IVCD$</td>
                 </tr>
                 <tr>
-                  <td rowspan="2"><span class="tag-fedbatch">Lote alimentado</span></td>
+                  <td rowspan="2"><span class="tag-fedbatch">Fed-batch</span></td>
                   <td>Before first feed event (<code>is_post_feed</code> still <code>FALSE</code>)</td>
                   <td>IVCD (cells·h/mL)</td>
                   <td>$q_i = \Delta C_i\,/\,\Delta IVCD$</td>
@@ -1129,19 +1211,19 @@
           <p>Cell integrals can display biological intervals or measured sample endpoints.
             Both are exported. This display setting does not change rate normalization.</p>
 
-          <h6>6.1 Lote mode: concentration-based (all intervals)</h6>
+          <h6>6.1 Batch mode: concentration-based (all intervals)</h6>
           <div class="eq-block">$$q_i = \frac{\Delta C_i}{\Delta IVCD}
             \quad \Delta IVCD = \frac{VCD_1 + VCD_2}{2} \cdot \Delta t
             \quad [\text{cells·h/mL}]$$
           </div>
 
-          <h6>6.2 Lote alimentado: batch phase (concentration-based)</h6>
+          <h6>6.2 Fed-batch: batch phase (concentration-based)</h6>
           <p style="font-size:13px;color:var(--md-text-secondary);">
-            Identical to Lote mode. Applied to every interval before the first
+            Identical to Batch mode. Applied to every interval before the first
             <code>is_post_feed = TRUE</code> row in each Clone × Replicate group.
           </p>
 
-          <h6>6.3 Lote alimentado: fed-batch phase (mass-balance)</h6>
+          <h6>6.3 Fed-batch: fed-batch phase (mass-balance)</h6>
           <div class="eq-block">
             $$M_i = C_i \times V \quad [\text{g or mmol}]$$
           </div>
@@ -1164,17 +1246,17 @@
           <h6>6.5 Choosing the right mode</h6>
           <ul>
             <li>
-              <strong>Lote</strong>: use for batch cultures, or any dataset where
+              <strong>Batch</strong>: use for batch cultures, or any dataset where
               volume changes are caused only by sampling (not by feed additions).
               Also the correct choice when comparing against concentration-based
               literature values.
             </li>
             <li>
-              <strong>Lote alimentado</strong>: use when the culture received one or
+              <strong>Fed-batch</strong>: use when the culture received one or
               more bolus feeds. Requires <code>Vol_mL</code> and <code>is_post_feed</code>
               in the CSV. The engine detects the first feed event automatically per
               Clone × Replicate, or uses the manual onset provided in the Fed-batch settings.
-              An interval containing an unmeasured manual onset is excluded. the hour alone
+              An interval containing an unmeasured manual onset is excluded: the hour alone
               cannot separate added nutrients from biological consumption.
             </li>
           </ul>
@@ -1192,6 +1274,6 @@
   <!-- Bootstrap JS -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <!-- App -->
-  <script src="app.js?v=20261219-relative-heatmap"></script>
+  <script src="app.js?v=20261219-identity"></script>
 </body>
 </html>

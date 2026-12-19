@@ -391,16 +391,16 @@ def _load(csv_text: str, skip_first_row=None, fluor_set=None) -> pd.DataFrame:
             candidates.append((score, row_no, delimiter, names))
     score, header_row, delimiter, names = max(candidates, key=lambda c: c[0])
     if score != len(REQUIRED_COLS):
-        raise ValueError("No se encontró el encabezado. Se requieren t_hr, Clone, Rep y VCD "
-                         "en la primera o segunda fila (separador: coma, punto y coma o tabulación).")
+        raise ValueError("Header not found. t_hr, Clone, Rep and VCD must appear in the first or "
+                         "second row (delimiter: comma, semicolon or tab).")
     if len(names) != len(set(names)):
-        raise ValueError("Hay nombres de columna duplicados en el encabezado.")
+        raise ValueError("Duplicate column names in the header.")
     try:
         df = pd.read_csv(io.StringIO(csv_text), sep=delimiter, header=header_row,
                          dtype=str, keep_default_na=False)
     except pd.errors.ParserError as exc:
-        raise ValueError("El CSV tiene filas con distinto número de campos. "
-                         "Con decimales de coma, usa punto y coma como separador.") from exc
+        raise ValueError("The CSV has rows with different field counts. "
+                         "With decimal commas, use a semicolon as the delimiter.") from exc
     df.columns = names
     original_cols = set(names)
     if fluor_set is not None:
@@ -409,11 +409,11 @@ def _load(csv_text: str, skip_first_row=None, fluor_set=None) -> pd.DataFrame:
         df = df.drop(columns=[col for col in OPTIONAL_COLS if col in df and col not in enabled_columns])
     df = df.apply(lambda s: s.str.strip()).replace("", np.nan).dropna(how="all")
     if df.empty:
-        raise ValueError("El CSV no contiene mediciones.")
+        raise ValueError("The CSV contains no measurements.")
     warnings = []
     for col in ["Clone", "Rep"]:
         if df[col].isna().any():
-            raise ValueError(f"{col}: hay identificadores vacíos.")
+            raise ValueError(f"{col}: empty identifiers.")
         df[col] = df[col].astype(str)
     if FEED_COL not in df:
         df[FEED_COL] = False
@@ -423,7 +423,7 @@ def _load(csv_text: str, skip_first_row=None, fluor_set=None) -> pd.DataFrame:
         false_values = {"false", "0", "no"}
         invalid = ~tokens.isin(true_values | false_values)
         if invalid.any():
-            raise ValueError("is_post_feed: usa TRUE/FALSE, 1/0 o sí/no.")
+            raise ValueError("is_post_feed: use TRUE/FALSE, 1/0 or yes/no.")
         df[FEED_COL] = tokens.isin(true_values)
     numeric = (["t_hr", "VCD"] + MEASUREMENT_COLS + PROCESS_COLS +
                [VOL_COL, REMOVED_COL] + OPTIONAL_COLS)
@@ -437,34 +437,34 @@ def _load(csv_text: str, skip_first_row=None, fluor_set=None) -> pd.DataFrame:
         invalid = raw.notna() & (values.isna() | ~np.isfinite(values))
         if invalid.any():
             rows = (df.index[invalid] + header_row + 2).tolist()[:5]
-            raise ValueError(f"{col}: valores no numéricos o infinitos en filas {rows}.")
+            raise ValueError(f"{col}: non-numeric or infinite values in rows {rows}.")
         df[col] = values
     for col in ["t_hr", "VCD"]:
         if df[col].isna().any():
-            raise ValueError(f"{col}: no puede haber valores vacíos.")
+            raise ValueError(f"{col}: values cannot be empty.")
     nonnegative = ["t_hr", "VCD", "DCD", "rP_mg_L", "Glc_g_L", "Lac_g_L",
                    "Gln_mM", "Glu_mM", REMOVED_COL]
     for col in nonnegative:
         if col in df and (df[col] < 0).any():
-            raise ValueError(f"{col}: hay valores negativos.")
+            raise ValueError(f"{col}: negative values.")
     if VOL_COL in df and (df[VOL_COL].dropna() <= 0).any():
-        raise ValueError("Vol_mL: el volumen debe ser mayor que cero.")
+        raise ValueError("Vol_mL: volume must be greater than zero.")
     if ((df["Viab_pct"] < 0) | (df["Viab_pct"] > 100)).any():
-        raise ValueError("Viab_pct: la viabilidad debe estar entre 0 y 100.")
+        raise ValueError("Viab_pct: viability must be between 0 and 100.")
     if df.duplicated(["Clone", "Rep", "t_hr", FEED_COL]).any():
-        raise ValueError("Hay muestras duplicadas para Clone × Rep × t_hr × is_post_feed. "
-                         "Usa identificadores de réplica distintos; se permite una pareja pre/post por tiempo.")
+        raise ValueError("Duplicate samples for Clone × Rep × t_hr × is_post_feed. "
+                         "Use distinct replicate identifiers; one pre/post pair per timepoint is allowed.")
     for col in MEASUREMENT_COLS + [c for c in OPTIONAL_COLS if c in df]:
         count = int(df[col].isna().sum())
         if count:
-            warnings.append(f"{col}: {count}/{len(df)} valores sin medir; no se rellenan ni se convierten en cero.")
+            warnings.append(f"{col}: {count}/{len(df)} values not measured; they are neither filled in nor treated as zero.")
     keys = ["Clone", "Rep", "t_hr"]
     pre_keys = pd.MultiIndex.from_frame(df.loc[~df[FEED_COL], keys])
     post_keys = pd.MultiIndex.from_frame(df.loc[df[FEED_COL], keys])
     unpaired = int((~post_keys.isin(pre_keys)).sum())
     if unpaired:
-        warnings.append(f"{unpaired} muestras post-feed sin pareja pre-feed al mismo tiempo: "
-                        "el intervalo que termina en ellas se excluye por contener una alimentación.")
+        warnings.append(f"{unpaired} post-feed samples have no pre-feed partner at the same time: "
+                        "the interval ending in them is excluded because it contains a feed.")
     df = df.sort_values(["Clone", "Rep", "t_hr", FEED_COL], kind="stable").reset_index(drop=True)
     df.attrs["has_vol_col"] = VOL_COL in original_cols
     df.attrs["has_feed_col"] = FEED_COL in original_cols
@@ -525,7 +525,7 @@ def _compute(df: pd.DataFrame, exp_start: float, exp_end: float,
     if has_vol_global and feed_start_hr is not None:
         manual_feed_start = float(feed_start_hr)
         if not math.isfinite(manual_feed_start) or manual_feed_start < 0:
-            raise ValueError("El inicio de alimentación debe ser una hora finita ≥ 0.")
+            raise ValueError("Feeding onset must be a finite hour ≥ 0.")
     active_fluor = _active_fluor(df, fluor_set)
 
     out_cols = [INTERVAL_START, INTERVAL_DT, MU, QGLC, QLAC, QGLC_PMOL, QLAC_PMOL, QP,
@@ -559,9 +559,9 @@ def _compute(df: pd.DataFrame, exp_start: float, exp_end: float,
                 t_first_feed = float(post_feed["t_hr"].min())
             if manual_feed_start is not None:
                 if manual_feed_start > t_first_feed:
-                    raise ValueError(f"El inicio de alimentación indicado ({manual_feed_start:g} h) "
-                                     f"es posterior a una muestra post-feed de {clone}, réplica {_rep} "
-                                     f"({t_first_feed:g} h). Revisa la hora o las marcas del CSV.")
+                    raise ValueError(f"The feeding onset given ({manual_feed_start:g} h) is later than a "
+                                     f"post-feed sample of {clone}, replicate {_rep} "
+                                     f"({t_first_feed:g} h). Check the hour or the CSV markers.")
                 t_first_feed = manual_feed_start
 
         for k in range(1, len(idx)):
@@ -795,7 +795,7 @@ def _compute(df: pd.DataFrame, exp_start: float, exp_end: float,
 def _yield_limits(glucose, glutamine):
     limits = tuple(float(v) for v in (glucose, glutamine))
     if any(not math.isfinite(v) or v < 0 for v in limits):
-        raise ValueError("Los umbrales de consumo para rendimientos deben ser finitos y ≥ 0.")
+        raise ValueError("Yield consumption thresholds must be finite and ≥ 0.")
     return limits
 
 
@@ -843,7 +843,7 @@ def _summarise_window(df, start, end, fluor_set=None, phase_method=None):
         phase_method if phase_method is not None
         else df.attrs.get("phase_method", DEFAULT_PHASE_METHOD))
     if not (math.isfinite(start) and math.isfinite(end) and 0 <= start < end):
-        raise ValueError("La ventana requiere 0 ≤ inicio < fin, en horas.")
+        raise ValueError("The window requires 0 ≤ start < end, in hours.")
     selected = df[(df[INTERVAL_START] >= start) & (df["t_hr"] <= end)
                   & (df[INTERVAL_DT] > 0) & ~df[FEED_COL]]
     groups = dict(tuple(selected.groupby(["Clone", "Rep"], sort=False)))
@@ -1643,9 +1643,9 @@ def make_multi_axis_timeseries(clone, cols_json, ranges_json="[]"):
         lo, hi = parsed_ranges[i] if i < len(parsed_ranges) else [None, None]
         if any(v is not None and (not isinstance(v, (int, float)) or not math.isfinite(v))
                for v in [lo, hi]):
-            raise ValueError("Los límites de los ejes deben ser números finitos.")
+            raise ValueError("Axis limits must be finite numbers.")
         if lo is not None and hi is not None and lo >= hi:
-            raise ValueError("El mínimo del eje debe ser menor que el máximo.")
+            raise ValueError("The axis minimum must be less than the maximum.")
         if lo is not None or hi is not None:
             axis_cfg["range"] = [lo, hi]
 
@@ -1896,7 +1896,7 @@ def _window_heatmap(summary, metrics, comparisons, config):
     finite_z = [v for row in z_rows for v in row if v is not None]
     bound = max([abs(v) for v in finite_z] + [1.0])
     phase = "Exponential" if config["phase"] == "exp" else "Stationary"
-    subtitle = (f" · ● p {config['correction']} < {config['alpha']:g} vs {config['control']}" if config["stats_enabled"] else " · sin estadística")
+    subtitle = (f" · ● p {config['correction']} < {config['alpha']:g} vs {config['control']}" if config["stats_enabled"] else " · no statistics")
     # Explicit numeric cell centers avoid ambiguous scientific-notation-like
     # clone IDs (e.g. 3E8) and preserve category positions on image exports.
     x_positions, y_positions = list(range(len(clones))), list(range(len(labels)))
@@ -1907,7 +1907,7 @@ def _window_heatmap(summary, metrics, comparisons, config):
                          "colorscale": [[0, "#2166ac"], [.5, "#f7f7f7"], [1, "#b2182b"]],
                          "zmin": -bound, "zmax": bound, "zmid": 0, "xgap": 2, "ygap": 2,
                          "colorbar": {"title": "Z"}}],
-            "layout": {"title": {"text": f"Z por parámetro · {phase}: {config['start']:g}–{config['end']:g} h<br><sup>{subtitle.lstrip(' ·')}</sup>", "font": {"size": 14}},
+            "layout": {"title": {"text": f"Z by parameter · {phase}: {config['start']:g}–{config['end']:g} h<br><sup>{subtitle.lstrip(' ·')}</sup>", "font": {"size": 14}},
                        "height": max(400, len(metrics) * 36 + 140), "margin": {"t": 80, "r": 65, "b": 70, "l": 215},
                        "xaxis": {"title": "Clona", "type": "linear", "tickmode": "array", "tickvals": x_positions,
                                  "ticktext": clones, "range": [-.5, len(clones) - .5], "side": "bottom"},
@@ -2030,14 +2030,14 @@ def make_window_view(start, end, phase="exp", stats_enabled=False, control=None,
                      test_method="welch_holm", growth_method="duration_weighted", growth_start=None, growth_end=None):
     """Recalculate a bar/heatmap view from cached kinetics, without re-uploading."""
     if not _state:
-        raise RuntimeError("Primero carga y analiza un CSV.")
+        raise RuntimeError("Load and analyze a CSV first.")
     start, end, alpha = float(start), float(end), float(alpha)
     if phase not in {"exp", "stat"} or kind not in {"bars", "heatmap"}:
-        raise ValueError("Vista o fase desconocida.")
+        raise ValueError("Unknown view or phase.")
     if not math.isfinite(alpha) or not 0 < alpha < 1:
-        raise ValueError("α debe estar entre 0 y 1.")
+        raise ValueError("Alpha must be between 0 and 1.")
     if stats_enabled and control not in _state["clones"]:
-        raise ValueError("Selecciona una clona control del archivo cargado.")
+        raise ValueError("Select a control clone from the loaded file.")
     if test_method not in {"welch_holm", "anova_tukey"} or growth_method not in {"duration_weighted", "log_linear"}:
         raise ValueError("Unknown growth or comparison method.")
     growth_start = start if growth_start is None else float(growth_start)
@@ -2057,37 +2057,37 @@ def make_window_view(start, end, phase="exp", stats_enabled=False, control=None,
                if m[0] in summary and summary[m[0]].notna().any()]
     comparisons = (_control_comparisons(summary, metrics, _state["clones"], control, alpha, kind, test_method)
                    if stats_enabled else [])
-    notes = ["Un valor por cultivo independiente: q = balance total / integral celular de los mismos intervalos; "
-             "rendimientos = cociente de totales con ambos componentes medidos. μ y derivadas de citometría "
-             "se ponderan por horas. Las barras muestran media ± DE entre cultivos. "
-             "Solo intervalos completos; no se interpolan límites ni se rellenan ausentes.",
-             "Los rendimientos requieren consumo neto positivo superior al umbral configurado, acumulado "
-             "según número de intervalos y volumen medio de la ventana. El CSV conserva los totales, "
-             "umbrales y cobertura disponible incluso cuando el rendimiento no es calculable."]
+    notes = ["One value per independent culture: q = total balance / cell integral over those same intervals; "
+             "yields = ratio of totals with both components measured. Mu and the cytometry derivatives "
+             "are weighted by hours. Bars show mean ± SD across cultures. "
+             "Complete intervals only; window edges are not interpolated and missing values are not filled in.",
+             "Yields require positive net consumption above the configured threshold, accumulated by "
+             "number of intervals and mean window volume. The CSV keeps the totals, thresholds and "
+             "available coverage even when the yield cannot be calculated."]
     if growth_method == "log_linear":
-        notes[0] = notes[0].replace("μ y derivadas de citometría se ponderan por horas.", "Las derivadas de citometría se ponderan por horas.")
-        notes.append(f"µ: regresión de ln(VCD) sobre muestras pre-feed entre {growth_start:g} y {growth_end:g} h. R² requiere al menos tres puntos.")
+        notes[0] = notes[0].replace("μ and the cytometry derivatives are weighted by hours.", "The cytometry derivatives are weighted by hours.")
+        notes.append(f"μ: regression of ln(VCD) on pre-feed samples between {growth_start:g} and {growth_end:g} h. R² requires at least three points.")
     if not metrics:
-        notes.append("No hay parámetros calculables con intervalos completos en esta ventana.")
+        notes.append("No parameter can be calculated from complete intervals in this window.")
     partial = sum(int(((summary[f"{metric}_coverage_h"] < end - start) & summary[metric].notna()).sum())
                   for metric, _, _ in metrics)
     if partial:
-        notes.append(f"{partial} estimaciones por cultivo/parámetro tienen cobertura parcial de la ventana. "
-                     "Revisa las horas cubiertas en el CSV por cultivo antes de interpretar las comparaciones.")
+        notes.append(f"{partial} culture/parameter estimates cover only part of the window. "
+                     "Check the hours covered per culture in the CSV before interpreting the comparisons.")
     if stats_enabled:
-        notes.append(f"{config['test']} vs {control}; {config['correction']} sobre " +
-                     ("todas las comparaciones del heatmap." if kind == "heatmap" else "las clonas de cada parámetro.") +
-                     " * p<0.05; ** p<0.01; *** p<0.001 (p ajustado).")
+        notes.append(f"{config['test']} vs {control}; {config['correction']} over " +
+                     ("all heatmap comparisons." if kind == "heatmap" else "the clones of each parameter.") +
+                     " * p<0.05; ** p<0.01; *** p<0.001 (adjusted p).")
         unavailable = sum(r["p_value"] is None for r in comparisons)
         if unavailable:
-            notes.append(f"{unavailable} comparaciones no calculables: requieren ≥2 cultivos por grupo y variación estimable; "
-                         "consulta la tabla. La ausencia de símbolo no demuestra igualdad.")
+            notes.append(f"{unavailable} comparisons could not be calculated: they need ≥2 cultures per group and estimable "
+                         "variation; see the table. A missing symbol does not demonstrate equality.")
     heatmap_rows = []
     if kind == "heatmap":
         plots, heatmap_rows = _window_heatmap(summary, metrics, comparisons, config)
-        notes.append("Z = (media de la clona − media entre clonas) / DE entre medias de clonas (ddof=0), "
-                     "por parámetro. Filas constantes: Z=0; con menos de dos clonas medidas: Z no calculable. "
-                     "Las pruebas usan los valores por cultivo originales, no los Z.")
+        notes.append("Z = (clone mean - mean across clones) / SD across clone means (ddof=0), per parameter. "
+                     "Constant rows: Z=0; with fewer than two measured clones Z cannot be calculated. "
+                     "The tests use the original per-culture values, not the Z values.")
     else:
         plots = _window_bars(summary, metrics, comparisons, config)
     stat_columns = ["parameter", "label", "clone", "control", "n_clone", "n_control", "difference",
@@ -2114,16 +2114,16 @@ def update_comparison_views_json(request_json):
     palette so changing the control restores the previous clone colors.
     """
     if not _state:
-        raise RuntimeError("Primero carga y analiza un CSV.")
+        raise RuntimeError("Load and analyze a CSV first.")
     request = json.loads(str(request_json))
     settings, windows = request["settings"], request["windows"]
     base_clones = list(_state.get("base_clones", _state["df"]["Clone"].unique().tolist()))
     control = settings.get("control")
     if control not in base_clones:
-        raise ValueError("Selecciona una clona control del archivo cargado.")
+        raise ValueError("Select a control clone from the loaded file.")
     alpha = float(settings.get("alpha", .05))
     if not math.isfinite(alpha) or not 0 < alpha < 1:
-        raise ValueError("α debe estar entre 0 y 1.")
+        raise ValueError("Alpha must be between 0 and 1.")
     settings = {"control": control, "stats_enabled": bool(settings.get("stats_enabled", False)), "alpha": alpha,
                 "test_method": settings.get("test_method", "welch_holm"),
                 "ivcd_basis": settings.get("ivcd_basis", _state.get("ivcd_basis", "biological"))}
@@ -2133,14 +2133,14 @@ def update_comparison_views_json(request_json):
     for phase in ["exp", "stat"]:
         start, end = float(windows[phase]["start"]), float(windows[phase]["end"])
         if not (math.isfinite(start) and math.isfinite(end) and 0 <= start < end):
-            raise ValueError(f"La ventana {phase} requiere 0 ≤ inicio < fin, en horas.")
+            raise ValueError(f"The {phase} window requires 0 ≤ start < end, in hours.")
         parsed[phase] = {"start": start, "end": end, "phase": phase,
                          "growth_method": windows[phase].get("growth_method", "duration_weighted"),
                          "growth_start": windows[phase].get("growth_start"), "growth_end": windows[phase].get("growth_end")}
     heatmap_phase = windows["heatmap"].get("phase", "exp")
     relative = windows["heatmap"].get("mode") == "relative"
     if not relative and heatmap_phase not in parsed:
-        raise ValueError("Fase del heatmap desconocida.")
+        raise ValueError("Unknown heatmap phase.")
     ordered = [control] + [clone for clone in base_clones if clone != control]
     # A superseded request may have updated Python while the browser discarded
     # its response. Compare against the order actually displayed by the client.
@@ -2299,13 +2299,13 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
     exp_phase_start, exp_phase_end = float(exp_phase_start), float(exp_phase_end)
     if not (math.isfinite(exp_phase_start) and math.isfinite(exp_phase_end)
             and 0 <= exp_phase_start < exp_phase_end):
-        raise ValueError("La ventana exponencial requiere 0 ≤ inicio < fin, en horas.")
+        raise ValueError("The exponential window requires 0 ≤ start < end, in hours.")
     if not use_volume:
         feed_start_hr = None
     elif feed_start_hr is not None:
         feed_start_hr = float(feed_start_hr)
         if not math.isfinite(feed_start_hr) or feed_start_hr < 0:
-            raise ValueError("El inicio de alimentación debe ser una hora finita ≥ 0.")
+            raise ValueError("Feeding onset must be a finite hour ≥ 0.")
     df = _load(csv_text, skip_first_row, fluor_set=fluor_set)
     warnings = list(df.attrs.get("warnings", []))
     has_feed = bool(df[FEED_COL].any())
@@ -2317,9 +2317,9 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
     has_true_postfeed = bool(df.attrs.get("has_true_postfeed", False))
     use_fedbatch_effective = bool(use_volume) and has_vol_col and has_feed_col and has_true_postfeed
     if feed_start_hr is not None and not use_fedbatch_effective:
-        raise ValueError("Para aplicar un inicio manual de alimentación se requieren Vol_mL "
-                         "y muestras post-feed identificadas con is_post_feed. La hora no sustituye "
-                         "las mediciones pre/post necesarias para separar alimento y metabolismo.")
+        raise ValueError("A manual feeding onset requires Vol_mL and post-feed samples marked with "
+                         "is_post_feed. The hour alone does not replace the pre/post measurements "
+                         "needed to separate feed from metabolism.")
 
     if bool(use_volume):
         missing_reqs = []
@@ -2340,19 +2340,19 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
             )
 
     if use_volume and has_feed and VOL_COL in df and df[VOL_COL].isna().any():
-        raise ValueError("Fed-batch requiere Vol_mL en todas las filas para calcular balances de masa.")
+        raise ValueError("Fed-batch requires Vol_mL in every row to compute mass balances.")
     if use_fedbatch_effective and VOL_COL in df and REMOVED_COL in df:
         if df[REMOVED_COL].isna().any():
-            raise ValueError("Vol_Removed_mL: completa los volúmenes retirados (usa 0 si no hubo muestreo).")
+            raise ValueError("Vol_Removed_mL: fill in the withdrawn volumes (use 0 when no sample was taken).")
         if not volume_after_sampling and (df[REMOVED_COL] >= df[VOL_COL]).any():
-            raise ValueError("El volumen retirado debe ser menor que Vol_mL.")
-        warnings.append("Se corrige el retiro de muestras; Vol_mL se interpreta "
-                        + ("después" if volume_after_sampling else "antes") + " del muestreo.")
+            raise ValueError("The withdrawn volume must be smaller than Vol_mL.")
+        warnings.append("Sampling withdrawal is corrected; Vol_mL is read as recorded "
+                        + ("after" if volume_after_sampling else "before") + " sampling.")
     elif use_fedbatch_effective and has_feed:
-        warnings.append("Sin Vol_Removed_mL: los balances no corrigen pérdidas por muestreo.")
+        warnings.append("No Vol_Removed_mL: the balances do not correct for sampling losses.")
     if has_feed and df["Glu_mM"].isna().any():
-        warnings.append("Glu_mM incompleto: qGlu y Y Glu/Gln solo se calculan con ambos extremos medidos; "
-                        "no se infiere glutamato post-feed sin la composición del alimento.")
+        warnings.append("Glu_mM incomplete: qGlu and Y Glu/Gln are computed only when both endpoints are measured; "
+                        "post-feed glutamate is not inferred without the feed composition.")
 
     cb("Computing kinetics…", 20)
     df_kin  = _compute(df, float(exp_phase_start), float(exp_phase_end),
@@ -2361,26 +2361,26 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
                        min_delta_glucose=min_delta_glucose, min_delta_glutamine=min_delta_glutamine,
                        phase_method=phase_method)
     if use_fedbatch_effective:
-        warnings.append(f"Inicio de alimentación manual: {feed_start_hr:g} h (todos los cultivos)."
+        warnings.append(f"Manual feeding onset: {feed_start_hr:g} h (all cultures)."
                         if feed_start_hr is not None else
-                        "Inicio de alimentación detectado por cultivo desde la primera muestra is_post_feed = TRUE.")
+                        "Feeding onset detected per culture from the first is_post_feed = TRUE sample.")
     excluded_boundaries = int((df_kin["calculation_basis"] == "feed_boundary_excluded").sum())
     if excluded_boundaries:
-        warnings.append(f"{excluded_boundaries} intervalos excluidos por contener el inicio manual de alimentación "
-                        "sin una muestra post-feed en ese límite. Sus tasas e integrales acumuladas quedan desconocidas; "
-                        "se calculan las tasas de los intervalos posteriores medidos.")
+        warnings.append(f"{excluded_boundaries} intervals excluded because they contain the manual feeding onset "
+                        "without a post-feed sample at that boundary. Their rates and cumulative integrals stay "
+                        "unknown; rates are computed for the measured intervals that follow.")
     df_kin  = _add_carbon_metrics(df_kin)
     df_kin = _add_measured_ivcd(df_kin)
     summary = _summarise(df_kin, fluor_set=fluor_set)
     if not df_kin["in_exp_window"].any():
-        warnings.append("La ventana exponencial no contiene intervalos completos; ajusta inicio y fin.")
-    warnings.append("Resúmenes integrales SFH: q = suma de balances / integral celular correspondiente; "
-                    "rendimientos = cociente de totales pareados. μ y derivadas de citometría mantienen "
-                    "ponderación temporal. El CSV incluye totales, integrales, umbrales y cobertura.")
+        warnings.append("The exponential window contains no complete intervals; adjust start and end.")
+    warnings.append("Integral phase summaries: q = sum of balances / matching cell integral; "
+                    "yields = ratio of paired totals. μ and the cytometry derivatives keep their time "
+                    "weighting. The CSV includes totals, integrals, thresholds and coverage.")
     limits = df_kin.attrs["yield_limits"]
-    warnings.append(f"Umbrales de consumo para rendimientos: glucosa > {limits['min_delta_glucose_g_L']:g} g/L "
-                    f"y glutamina > {limits['min_delta_glutamine_mM']:g} mM por intervalo equivalente. "
-                    "Son filtros configurables; no especificaciones de resolución del analizador. No filtran q.")
+    warnings.append(f"Yield consumption thresholds: glucose > {limits['min_delta_glucose_g_L']:g} g/L "
+                    f"and glutamine > {limits['min_delta_glutamine_mM']:g} mM per equivalent interval. "
+                    "These are configurable filters, not analyzer resolution specifications. They do not filter q.")
 
     base_clones = df_kin["Clone"].unique().tolist()
     control = base_clones[0]
@@ -2437,7 +2437,7 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
     enabled_fluor = [lbl for lbl in all_labels
                      if fluor_set is None or lbl in fluor_set]
     if fluor_set and not active_fluor:
-        warnings.append("Se activó citometría, pero no hay mediciones en los canales seleccionados.")
+        warnings.append("Cytometry was enabled, but there are no measurements in the selected channels.")
 
     return {
         "info": {

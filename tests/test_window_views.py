@@ -122,7 +122,7 @@ class WindowViewTests(unittest.TestCase):
             c.make_window_view(0, 48, stats_enabled=True, control="missing")
         view = c.make_window_view(1, 23, kind="heatmap")
         self.assertEqual(view["plots"], {})
-        self.assertTrue(any("No hay parámetros" in n for n in view["notes"]))
+        self.assertTrue(any("No parameter can be calculated" in n for n in view["notes"]))
 
     def test_palette_regeneration_keeps_selected_window_control_and_statistics(self):
         c.make_window_view(24, 48, stats_enabled=True, control="C")

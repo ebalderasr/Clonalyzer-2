@@ -67,7 +67,7 @@ class UploadOptionTests(unittest.TestCase):
         result = c.run_analysis(csv_data(rows), fluor_channels="GFP")
         self.assertTrue(result["info"]["cytometry_requested"])
         self.assertEqual(result["info"]["active_fluor"], [])
-        self.assertTrue(any("no hay mediciones" in note for note in result["info"]["warnings"]))
+        self.assertTrue(any("no measurements" in note for note in result["info"]["warnings"]))
 
     def test_matching_manual_and_detected_feed_times_have_identical_kinetics(self):
         text = csv_data(culture_rows())
@@ -92,7 +92,7 @@ class UploadOptionTests(unittest.TestCase):
         self.assertAlmostEqual(after_feed[c.QGLC], 2000 / 3)
         self.assertTrue(pd.isna(after_feed[c.IVCD_CUM]))
         self.assertTrue(pd.isna(after_feed[c.C_CUM]))
-        self.assertTrue(any("intervalos excluidos" in note for note in result["info"]["warnings"]))
+        self.assertTrue(any("intervals excluded" in note for note in result["info"]["warnings"]))
 
     def test_manual_feed_at_pre_sample_requires_a_post_feed_baseline(self):
         rows = culture_rows()
@@ -106,7 +106,7 @@ class UploadOptionTests(unittest.TestCase):
         self.assertEqual(processed.iloc[-1].calculation_basis, "mass_balance")
 
     def test_manual_feed_must_not_contradict_observed_post_feed_samples(self):
-        with self.assertRaisesRegex(ValueError, "posterior.*post-feed"):
+        with self.assertRaisesRegex(ValueError, "later than a .*post-feed"):
             c.run_analysis(csv_data(culture_rows()), feed_start_hr=96)
         for value in [-1, np.nan, np.inf]:
             with self.subTest(value=value), self.assertRaises(ValueError):

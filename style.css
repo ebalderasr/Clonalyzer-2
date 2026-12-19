@@ -135,6 +135,8 @@ code { color: inherit; font: .88em var(--font-mono); }
 .note-label { display: block; font-size: 11px; font-weight: 600; color: var(--md-tertiary); margin-bottom: 5px; }
 .automatic-feed-note p { margin: 0; font-size: 11px; color: var(--md-text-secondary); line-height: 1.7; }
 #fedbatch-settings > label { font-size: 12px; margin-bottom: 6px; }
+.method-hint { margin: 10px 0 12px; padding-left: 11px; border-left: 2px solid var(--md-primary-container);
+  color: var(--md-text-secondary); font-size: 11px; line-height: 1.7; }
 .method-explanation summary { color: var(--md-primary); font-size: 11px; }
 .method-explanation[open] summary { margin-bottom: 14px; }
 details > summary { cursor: pointer; }
@@ -286,14 +288,43 @@ button:disabled, .btn-analyze:disabled { background: #e7ebf0; border-color: tran
 .pdf-chart-icon { font-size: 16px; color: var(--md-text-secondary); }
 .pdf-chart-label { font-size: 12px; flex: 1; }
 
-/* Footer in document flow */
-.hc-footer { border-top: 1px solid var(--md-border); background: #f4f7fd; }
-.hc-footer-inner { width: min(1400px, 92%); margin: auto; min-height: 90px; display: flex; align-items: center; gap: 30px; padding: 18px 0; }
-.hc-footer-suite { display: flex; flex-direction: column; gap: 3px; }
-.hc-footer-name { font: 600 14px var(--font-serif); }
-.hc-footer-slogan { color: var(--md-text-secondary); font-size: 10px; }
-.hc-footer-author { margin-left: auto; color: var(--md-text-secondary); font-size: 10px; }
-.hc-footer-github { display: flex; align-items: center; gap: 7px; color: var(--md-text); text-decoration: none; font-size: 11px; }
+/* ── Footer: project identity band ──────────────────────────────────────── */
+.hc-footer { margin-top: 64px; border-top: 3px solid var(--md-text); background: var(--md-surface); }
+.hc-footer-inner { width: min(1400px, 92%); margin: auto; display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1.9fr) minmax(0, 1.15fr); gap: 48px; padding: 44px 0 38px; }
+
+.hc-footer-mark { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.hc-footer-mark-icon { display: flex; color: var(--md-primary); }
+.hc-footer-wordmark { font: 600 20px/1 var(--font-serif); letter-spacing: -.5px; color: var(--md-text); }
+.hc-footer-wordmark-v { margin-left: 3px; vertical-align: super; font: 9px var(--font-sans); letter-spacing: 0; color: var(--md-primary); }
+.hc-footer-pitch { max-width: 42ch; margin: 0 0 16px; color: var(--md-text-secondary); font-size: 12px; line-height: 1.75; }
+.hc-footer-privacy { margin: 0 0 16px; font-size: 11px; line-height: 1.7; color: var(--md-text); }
+.hc-footer-stack { margin: 0; color: var(--md-text-secondary); font: 10px var(--font-mono); letter-spacing: .04em; }
+
+.hc-footer-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px; }
+.hc-footer-col-title { margin: 0 0 14px; color: var(--md-text); font: 600 10px/1.6 var(--font-sans);
+  text-transform: uppercase; letter-spacing: .14em; }
+.hc-footer-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.hc-footer-col a, .hc-footer-link-btn { color: var(--md-text-secondary); font-size: 12px; text-decoration: none; }
+.hc-footer-col a:hover, .hc-footer-link-btn:hover { color: var(--md-primary); text-decoration: underline; }
+.hc-footer-link-btn { padding: 0; border: 0; background: none; font-family: inherit; text-align: left; }
+
+.hc-footer-author-card { border-left: 1px solid var(--md-border); padding-left: 30px; }
+.hc-footer-person { margin: 0 0 4px; font: 600 13px var(--font-serif); color: var(--md-text); }
+.hc-footer-role { margin: 0 0 3px; color: var(--md-text-secondary); font-size: 11px; line-height: 1.6; }
+.hc-footer-affil { margin: 0 0 16px; color: var(--md-text-secondary); font-size: 11px; }
+.hc-footer-social { display: flex; flex-wrap: wrap; gap: 16px; }
+.hc-footer-social a { display: inline-flex; align-items: center; gap: 6px; color: var(--md-text); font-size: 11px; text-decoration: none; }
+.hc-footer-social a:hover { color: var(--md-primary); }
+
+.hc-footer-base { border-top: 1px solid var(--md-border); background: var(--md-surface-1); }
+.hc-footer-base > * { width: min(1400px, 92%); margin-inline: auto; }
+.hc-footer-cite { padding-top: 18px; margin: 0 0 6px; color: var(--md-text-secondary); font-size: 11px; line-height: 1.8; }
+.hc-footer-cite-label { margin-right: 10px; padding: 2px 7px; border: 1px solid var(--md-border);
+  background: var(--md-surface); color: var(--md-text); font-size: 9px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .1em; }
+.hc-footer-cite em { font-style: italic; }
+.hc-footer-copy { padding-bottom: 20px; margin: 0; color: var(--md-text-secondary); font-size: 10px; }
 
 @media (min-width: 1600px) { .analysis-layout { gap: 70px; } .method-panel { padding-left: 70px; } }
 @media (max-width: 1100px) {
@@ -301,6 +332,8 @@ button:disabled, .btn-analyze:disabled { background: #e7ebf0; border-color: tran
   .method-panel { padding-left: 28px; }
   .hc-tagline { display: none; }
   .nav-tabs .nav-link { padding: 12px; }
+  .hc-footer-inner { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 34px; }
+  .hc-footer-author-card { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--md-border); padding: 26px 0 0; }
 }
 @media (max-width: 760px) {
   .md-main { width: 90%; padding: 32px 0 44px; }
@@ -328,10 +361,9 @@ button:disabled, .btn-analyze:disabled { background: #e7ebf0; border-color: tran
   .figure-workspace { padding: 24px 0 0; }
   .md-action-bar { align-items: stretch; }
   .md-action-hint { margin-left: 0; width: 100%; }
-  .hc-footer-inner { flex-wrap: wrap; gap: 18px; padding: 22px 0; }
-  .hc-footer-suite { width: 100%; }
-  .hc-footer-author { margin-left: 0; }
-  .hc-footer-github { margin-left: auto; }
+  .hc-footer-inner { grid-template-columns: 1fr; gap: 34px; padding: 34px 0 30px; }
+  .hc-footer-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px; }
+  .hc-footer-author-card { border-left: 0; border-top: 1px solid var(--md-border); padding: 26px 0 0; }
 }
 @media (max-width: 390px) {
   .hc-logo { display: none; }

@@ -51,7 +51,7 @@ class AnalysisTests(unittest.TestCase):
         for value in ["oops", "inf", "-1", ""]:
             with self.subTest(value=value), self.assertRaises(ValueError):
                 c._load(f"t_hr,Clone,Rep,VCD\n0,A,1,{value}\n")
-        with self.assertRaisesRegex(ValueError, "duplicadas"):
+        with self.assertRaisesRegex(ValueError, "Duplicate samples"):
             c._load(dataset([sample(0), sample(0)]))
         row = sample(0)
         row["is_post_feed"] = "maybe"
@@ -125,7 +125,7 @@ class AnalysisTests(unittest.TestCase):
         text = dataset([sample(0), sample(24)])
         result = c.run_analysis(text, 48, 96)
         self.assertEqual(result["plots"]["bars"], {})
-        self.assertTrue(any("intervalos completos" in w for w in result["info"]["warnings"]))
+        self.assertTrue(any("complete intervals" in w for w in result["info"]["warnings"]))
         self.assertTrue(result["plots"]["correlations"])
         for plot in result["plots"]["correlations"].values():
             self.assertFalse(any(t["mode"] == "lines" for t in plot["traces"]))
@@ -157,7 +157,7 @@ class AnalysisTests(unittest.TestCase):
     def test_same_variable_correlation_and_axis_validation(self):
         c.run_analysis(dataset([sample(0), sample(24)]))
         self.assertTrue(c.make_custom_correlation("VCD", "VCD"))
-        with self.assertRaisesRegex(ValueError, "mínimo"):
+        with self.assertRaisesRegex(ValueError, "minimum"):
             c.make_multi_axis_timeseries("001", '["VCD", "Glc_g_L"]', '[[10, 1], [null, null]]')
 
     def test_removed_volume_without_reactor_volume_does_not_crash(self):

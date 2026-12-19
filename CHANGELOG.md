@@ -2,6 +2,42 @@
 
 ## 2026-12-19
 
+### Identidad del proyecto e interfaz en un solo idioma
+
+- **Pie de página como banda de identidad.** Sustituye la línea única anterior por
+  cuatro bloques: la marca Clonalyzer 2 con lo que hace y con qué está construido,
+  columnas de documentación, proyecto y suite, y la autoría con rol y adscripción
+  (Emiliano Balderas Ramírez, bioingeniero, Instituto de Biotecnología, UNAM).
+  Cierra con una línea de cita del software y la licencia MIT. Se adapta a tres
+  columnas, dos y una según el ancho.
+- **La interfaz queda completamente en inglés.** Los errores de validación, las
+  notas de cálculo, las notas de cobertura, los avisos de modo y el reporte PDF
+  salían en español dentro de una interfaz en inglés. Es un cambio de texto: no
+  toca ningún cálculo. Las pruebas que verificaban esos mensajes se actualizaron.
+- El modal **Methods** decía «Lote» y «Lote alimentado» mientras el selector decía
+  Batch y Fed-batch. Ahora usa los mismos nombres que la interfaz, y se corrigieron
+  ocho frases que quedaban cortadas con minúscula tras un punto.
+- **El método de resumen por fase se explica donde se elige.** Bajo el selector
+  aparece una línea que describe la opción activa y cambia con ella, y el
+  desplegable explica por qué solo el integral cierra el balance, que µ y las
+  derivadas de citometría se pesan por duración con los dos métodos, y que la
+  columna `*_estimator` del CSV registra cuál se usó.
+- Botones del PDF: al terminar se restauraban como «PDF completo» y «PDF compacto»
+  aunque habían empezado en inglés.
+- Metadatos de cabecera: título descriptivo, descripción, autor, canónica, favicon
+  y vista previa de enlace, para que la herramienta se presente bien al compartirla.
+
+### Verificación
+
+- Las 70 pruebas pasan.
+- `scripts/verify_sfh.py` contra `cho-fedbatch-sfh` sin cambios: error máximo de
+  4.98e-07 en los 168 valores de fase, comparaciones de Tukey y heatmap mostrado
+  reproducidos. Ningún número cambió.
+- Flujo completo en Chromium con el CSV experimental: carga, modo lote alimentado,
+  análisis, pestañas y ventanas. Pie de página revisado a 1440, 900 y 420 px.
+
+## 2026-12-19
+
 ### Selector del método para resumir una fase
 
 - Nueva opción `phase_method` en `run_analysis` y en la interfaz, bajo **Tasas por
