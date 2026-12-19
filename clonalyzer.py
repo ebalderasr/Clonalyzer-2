@@ -34,8 +34,13 @@ C_GLC = 6.0
 C_GLN = 5.0
 C_LAC = 3.0
 
-PALETTE = ["#000000","#FF0066","#107F80","#F0E442",
-           "#0072B2","#D55E00","#CC79A7","#999999"]
+# Visual reference: cho-fedbatch-sfh/scripts/estilo.py.
+PALETTE = ["#8f8d87", "#048f91", "#511992", "#b983fa",
+           "#42627a", "#b46a43", "#7a8b48", "#b15b7a"]
+SFH_CLONE_COLORS = {"WT": "#8f8d87", "3E8": "#048f91",
+                    "2F2": "#511992", "4C3": "#b983fa"}
+PLOT_FONT = 'Times New Roman, Liberation Serif, Times, serif'
+CONTROL_COLOR = "#8f8d87"
 
 # Columns that must be present in every dataset
 REQUIRED_COLS = ["t_hr", "Clone", "Rep", "VCD"]
@@ -314,7 +319,28 @@ CUSTOM_CORR_COLS = [
 # ── Helpers ────────────────────────────────────────────────────────────────────
 
 def _palette(clones):
-    return {c: PALETTE[i % len(PALETTE)] for i, c in enumerate(clones)}
+    """Keep the SFH clone identities even when a subset is loaded."""
+    named = {c: SFH_CLONE_COLORS[str(c).removeprefix("clona_")]
+             for c in clones if str(c).removeprefix("clona_") in SFH_CLONE_COLORS}
+    available = [color for color in PALETTE if color not in named.values()] or PALETTE
+    unnamed = [c for c in clones if c not in named]
+    named.update({c: available[i % len(available)] for i, c in enumerate(unnamed)})
+    return {c: named[c] for c in clones}
+
+
+def _control_palette(base, control):
+    """Reserve gray for the control, keeping the underlying palette intact."""
+    palette = dict(base)
+    if control not in palette:
+        return palette
+    original = palette[control]
+    palette[control] = CONTROL_COLOR
+    alternatives = [original] + PALETTE
+    for clone, color in palette.items():
+        if clone != control and color.lower() == CONTROL_COLOR:
+            palette[clone] = next((c for c in alternatives
+                                   if c.lower() != CONTROL_COLOR and c not in palette.values()), original)
+    return palette
 
 def _active_fluor(df, fluor_set=None):
     """Return list of (mean_col, rate_col, label) for channels that are both
@@ -962,6 +988,77 @@ def _add_carbon_metrics(df: pd.DataFrame) -> pd.DataFrame:
 
 # ── Plotly chart data builders ──────────────────────────────────────────────────
 
+def _style_plot(spec):
+    """Apply the SFH drawing style without changing data or axis ranges.
+
+    All builders share this function, including regenerated and custom plots.
+    The returned specs also drive PNG, ZIP and PDF exports.
+    """
+    layout = spec["layout"]
+    is_heatmap = any(trace.get("type") == "heatmap" for trace in spec["traces"])
+    has_bars = any(trace.get("type") == "bar" for trace in spec["traces"])
+    layout["font"] = {"family": PLOT_FONT, "size": 14, "color": "#000000"}
+    layout["paper_bgcolor"] = "white"
+    layout["plot_bgcolor"] = "#eeeeee" if is_heatmap else "white"
+    title = layout.get("title")
+    if title:
+        title = {"text": title} if isinstance(title, str) else title
+        title["font"] = {"family": PLOT_FONT, "size": 16, "color": "#000000", "weight": 700}
+        title.update(x=.5, xanchor="center")
+        layout["title"] = title
+    for name, axis in layout.items():
+        if not (name.startswith(("xaxis", "yaxis")) and isinstance(axis, dict)):
+            continue
+        axis.update(showgrid=False, showline=not is_heatmap, linecolor="#000000",
+                    linewidth=1.4, mirror=False, ticks="" if is_heatmap else "outside",
+                    tickcolor="#000000", tickwidth=1.4, ticklen=5,
+                    tickfont={"family": PLOT_FONT, "size": 13, "color": "#000000"},
+                    automargin=True)
+        axis.pop("gridcolor", None)
+        axis_title = axis.get("title")
+        if axis_title:
+            axis_title = {"text": axis_title} if isinstance(axis_title, str) else axis_title
+            axis_title["font"] = {"family": PLOT_FONT, "size": 15, "color": "#000000"}
+            axis_title.setdefault("standoff", 10)
+            axis["title"] = axis_title
+        axis.pop("titlefont", None)
+    if not is_heatmap:
+        legend = layout.setdefault("legend", {})
+        legend.update(title={"text": ""}, orientation="h", x=.5, xanchor="center",
+                      y=1.03, yanchor="bottom", bgcolor="rgba(0,0,0,0)", borderwidth=0,
+                      font={"family": PLOT_FONT, "size": 12, "color": "#000000"})
+        margin = layout.setdefault("margin", {})
+        if layout.get("showlegend", True):
+            margin["t"] = max(margin.get("t", 20), 70 if title else 55)
+    for annotation in layout.get("annotations", []):
+        annotation.setdefault("font", {})["family"] = PLOT_FONT
+    for trace in spec["traces"]:
+        kind = trace.get("type", "scatter")
+        if kind == "heatmap":
+            trace["colorscale"] = [[0, "#2166ac"], [.25, "#92c5de"], [.5, "#efefef"],
+                                   [.75, "#f4a582"], [1, "#b2182b"]]
+            trace["colorbar"] = {**trace.get("colorbar", {}), "outlinewidth": 0,
+                                 "tickfont": {"family": PLOT_FONT, "size": 12, "color": "#000000"}}
+            trace["textfont"] = {**trace.get("textfont", {}), "family": PLOT_FONT}
+            continue
+        marker = trace.setdefault("marker", {})
+        if kind == "bar":
+            marker["line"] = {"color": "#000000", "width": 1.4}
+            trace["width"] = .7
+        elif "markers" in trace.get("mode", ""):
+            is_open = "open" in marker.get("symbol", "")
+            marker.update(size=5.5 if is_open else 7,
+                          line={"color": marker.get("color", "#000000") if is_open else "#000000",
+                                "width": 1.2})
+            if has_bars:
+                marker.update(color="white", size=7, symbol="circle")
+                marker["line"] = {"color": "#000000", "width": 1.3}
+        if "lines" in trace.get("mode", ""):
+            trace.setdefault("line", {})["width"] = 1.8
+        if "error_y" in trace:
+            trace["error_y"].update(color="#000000", thickness=1.25, width=4)
+    return spec
+
 def _ts_layout(ylabel, ylim=None, hovermode="closest"):
     """Shared layout for time-series charts (scatter & lines)."""
     layout = {
@@ -1064,7 +1161,7 @@ def _scatter_data(df, clones, pal, fluor_set=None, show_postfeed=True):
                         })
 
             if traces:
-                group[fname] = {"traces": traces, "layout": _ts_layout(ylabel, ylim)}
+                group[fname] = _style_plot({"traces": traces, "layout": _ts_layout(ylabel, ylim)})
         if group:
             out[f"__section__{section_title}"] = None
             out.update(group)
@@ -1151,7 +1248,7 @@ def _lines_data(df, clones, pal, fluor_set=None, show_postfeed=True):
                     })
 
         if traces:
-            group[fname] = {"traces": traces, "layout": _ts_layout(ylabel, ylim, "x unified")}
+            group[fname] = _style_plot({"traces": traces, "layout": _ts_layout(ylabel, ylim, "x unified")})
       if group:
           out[f"__section__{section_title}"] = None
           out.update(group)
@@ -1256,7 +1353,7 @@ def _bars_data(summary, clones, pal, fluor_set=None):
                 "showarrow": False,
                 "font":     {"size": 9, "color": "#b45309"},
             }]
-        group[fname] = {"traces": traces, "layout": layout}
+        group[fname] = _style_plot({"traces": traces, "layout": layout})
       if group:
           out[f"__section__{section_title}"] = None
           out.update(group)
@@ -1344,7 +1441,7 @@ def _make_corr_data(df, xcol, ycol, xlabel, ylabel, clones, pal):
             "font":  {"size": 10},
         },
     }
-    return {"traces": traces, "layout": layout}
+    return _style_plot({"traces": traces, "layout": layout})
 
 
 def _correlations_data(df, clones, pal):
@@ -1550,7 +1647,7 @@ def make_multi_axis_timeseries(clone, cols_json, ranges_json="[]"):
             })
             layout["yaxis3"] = axis_cfg
 
-    return {"traces": traces, "layout": layout}
+    return _style_plot({"traces": traces, "layout": layout})
 
 
 # ── Window comparisons and Z-score heatmap ─────────────────────────────────────
@@ -1615,7 +1712,11 @@ def _control_comparisons(summary, metrics, clones, control, alpha, family):
 
 
 def _window_bars(summary, metrics, comparisons, config):
-    df, clones, pal = _state["df"], _state["clones"], _state["pal"]
+    df, clones = _state["df"], list(_state["clones"])
+    control = config.get("control")
+    if control in clones:
+        clones = [control] + [clone for clone in clones if clone != control]
+    pal = _control_palette(_state.get("base_pal", _state["pal"]), control)
     legacy = _legacy_summary(summary, df, _state.get("fluor_set"))
     plots = _bars_data(legacy, clones, pal, _state.get("fluor_set"))
     by_name = {fname: (metric, label) for metric, label, fname in metrics}
@@ -1686,7 +1787,7 @@ def _window_bars(summary, metrics, comparisons, config):
         if config["stats_enabled"]:
             layout["title"]["text"] += f"<br><sup>Welch vs {config['control']} · Holm · α={config['alpha']:g}</sup>"
             layout["margin"]["t"] = 75
-        out[name_out] = spec
+        out[name_out] = _style_plot(spec)
     return out
 
 
@@ -1742,7 +1843,7 @@ def _window_heatmap(summary, metrics, comparisons, config):
                        "yaxis": {"type": "linear", "tickmode": "array", "tickvals": y_positions,
                                  "ticktext": labels, "range": [len(labels) - .5, -.5]}, "annotations": annotations,
                        "paper_bgcolor": "white", "plot_bgcolor": "#eeeeee", "meta": {"window": config}}}
-    return {"Z_heatmap": spec}, values_csv
+    return {"Z_heatmap": _style_plot(spec)}, values_csv
 
 
 def make_window_view(start, end, phase="exp", stats_enabled=False, control=None, alpha=.05, kind="bars"):
@@ -1815,8 +1916,8 @@ def make_window_view_json(config_json):
 def update_comparison_views_json(request_json):
     """Apply one shared control/statistics setting to all views atomically.
 
-    Keep clone colours tied to their identifiers. Only the display order changes;
-    all remaining clones retain their original relative order.
+    Reserve gray for the control and place it first. Preserve the underlying
+    palette so changing the control restores the previous clone colors.
     """
     if not _state:
         raise RuntimeError("Primero carga y analiza un CSV.")
@@ -1849,17 +1950,23 @@ def update_comparison_views_json(request_json):
         _state["base_clones"] = base_clones
         _state["clones"] = ordered
         _state["comparison_settings"] = settings
+        base_pal = dict(_state.get("base_pal", _state["pal"]))
+        _state["base_pal"] = base_pal
+        pal = _control_palette(base_pal, control)
+        palette_changed = pal != _state["pal"]
+        _state["pal"] = pal
         views = {phase: make_window_view(**window, **settings) for phase, window in parsed.items()}
         views["heatmap"] = make_window_view(**parsed[heatmap_phase], **settings, kind="heatmap")
         plots = {"bars": views["exp"]["plots"], "stationary": views["stat"]["plots"],
                  "heatmap": views["heatmap"]["plots"]}
-        if order_changed:
+        if order_changed or palette_changed:
             df, pal, fluor = _state["df"], _state["pal"], _state.get("fluor_set")
             show_postfeed = _state.get("show_postfeed", True)
             plots.update(scatter=_scatter_data(df, ordered, pal, fluor, show_postfeed),
                          lines=_lines_data(df, ordered, pal, fluor, show_postfeed),
                          correlations=_correlations_data(df, ordered, pal))
-        return {"settings": settings, "clones": ordered, "window_views": views, "plots": plots}
+        return {"settings": settings, "clones": ordered, "window_views": views, "plots": plots,
+                "palette": pal, "base_palette": base_pal}
     except Exception:
         _state.clear()
         _state.update(previous)
@@ -1889,7 +1996,10 @@ def regenerate_plots(palette_json):
     show_postfeed = _state.get("show_postfeed", True)
     # User colours take priority; fall back to defaults for unlisted clones
     default   = _palette(clones)
-    pal       = {c: custom.get(str(c), default[c]) for c in clones}
+    base_pal  = {c: custom.get(str(c), default[c]) for c in clones}
+    _state["base_pal"] = base_pal
+    control = _state.get("comparison_settings", {}).get("control")
+    pal = _control_palette(base_pal, control)
     _state["pal"] = pal   # keep custom correlations in sync
     views = {slot: make_window_view(**config) for slot, config in
              list(_state.get("window_views", {}).items())}
@@ -2060,13 +2170,18 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
                     f"y glutamina > {limits['min_delta_glutamine_mM']:g} mM por intervalo equivalente. "
                     "Son filtros configurables; no especificaciones de resolución del analizador. No filtran q.")
 
-    clones = df_kin["Clone"].unique().tolist()
-    pal    = _palette(clones)
+    base_clones = df_kin["Clone"].unique().tolist()
+    control = next((c for c in base_clones if str(c).casefold() == "wt"), base_clones[0])
+    clones = [control] + [c for c in base_clones if c != control]
+    base_pal = _palette(base_clones)
+    pal = _control_palette(base_pal, control)
+    comparison_settings = {"control": control, "stats_enabled": False, "alpha": .05}
 
     show_postfeed = use_fedbatch_effective
 
     _state.clear()
-    _state.update({"df": df_kin, "clones": clones, "base_clones": list(clones), "pal": pal,
+    _state.update({"df": df_kin, "clones": clones, "base_clones": base_clones, "pal": pal,
+                   "base_pal": base_pal, "comparison_settings": comparison_settings,
                    "summary": summary, "fluor_set": fluor_set,
                    "show_postfeed": show_postfeed})
 
@@ -2082,11 +2197,11 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
     lines   = _lines_data(df_kin, clones, pal, fluor_set, show_postfeed)
 
     cb("Building bar charts…", 68)
-    exp_view = make_window_view(exp_phase_start, exp_phase_end)
+    exp_view = make_window_view(exp_phase_start, exp_phase_end, control=control)
     stat_start = exp_phase_end
     stat_end = max(float(df["t_hr"].max()), stat_start + 24)
-    stat_view = make_window_view(stat_start, stat_end, phase="stat")
-    heatmap_view = make_window_view(exp_phase_start, exp_phase_end, kind="heatmap")
+    stat_view = make_window_view(stat_start, stat_end, phase="stat", control=control)
+    heatmap_view = make_window_view(exp_phase_start, exp_phase_end, kind="heatmap", control=control)
     bars = exp_view["plots"]
 
     cb("Building correlation charts…", 84)
@@ -2120,6 +2235,9 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
             "n_rows":        int(len(df_kin)),
             "clones":        clones,
             "palette":       {str(c): pal[c] for c in clones},
+            "default_palette": {str(c): color for c, color in _palette(clones).items()},
+            "base_palette": dict(base_pal),
+            "comparison_settings": comparison_settings,
             "active_fluor":  active_fluor,   # channels with data
             "enabled_fluor": enabled_fluor,  # channels enabled in UI
             "cytometry_requested": bool(enabled_fluor),

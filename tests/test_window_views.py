@@ -146,7 +146,9 @@ class WindowViewTests(unittest.TestCase):
         colors = dict(c._state["pal"])
         response = c.update_comparison_views_json(json.dumps(self.shared_request()))
         self.assertEqual(response["clones"], ["B", "C", "A"])
-        self.assertEqual(c._state["pal"], colors)
+        self.assertEqual(c._state["base_pal"], colors)
+        self.assertEqual(c._state["pal"]["B"], c.CONTROL_COLOR)
+        self.assertEqual(c._state["pal"]["A"], colors["A"])
         for slot, view in response["window_views"].items():
             self.assertEqual(view["config"]["control"], "B")
             self.assertTrue(view["config"]["stats_enabled"])
@@ -202,15 +204,59 @@ class WindowViewTests(unittest.TestCase):
         spec = view["plots"]["09_qGlc_Exp"]
         axis = spec["layout"]["xaxis"]
         self.assertEqual(axis["range"], [-.5, 2.5])
-        self.assertEqual(axis["ticktext"], ["2F2", "3E8", "WT"])
+        self.assertEqual(axis["ticktext"], ["WT", "2F2", "3E8"])
         self.assertEqual(spec["layout"]["barmode"], "overlay")
         marks = [a for a in spec["layout"]["annotations"] if a.get("xref") == "x"]
-        self.assertTrue(any(a["x"] == 1 for a in marks))
+        self.assertTrue(any(a["x"] == 2 for a in marks))
         for trace in spec["traces"]:
             center = axis["ticktext"].index(trace["meta"]["clone"])
             self.assertTrue(all(abs(x - center) <= .081 for x in trace["x"]))
         self.assertTrue(all(isinstance(a["x"], int) and 0 <= a["x"] < 3 for a in marks))
         json.dumps(view, allow_nan=False)
+
+    def test_control_is_gray_first_in_both_bar_windows_after_every_palette_change(self):
+        c.update_comparison_views_json(json.dumps(self.shared_request()))
+        for palette in [{"C": "#ff0000", "A": "#0000ff", "B": "#00ff00"},
+                        {"C": "#112233", "A": "#445566", "B": "#778899"}]:
+            plots = c.regenerate_plots(json.dumps(palette))
+            for family in ("bars", "stationary"):
+                for spec in plots[family].values():
+                    if not spec:
+                        continue
+                    self.assertEqual(spec["layout"]["xaxis"]["ticktext"][0], "B")
+                    bars = [t for t in spec["traces"] if t["type"] == "bar"]
+                    self.assertEqual(bars[0]["meta"]["clone"], "B")
+                    self.assertEqual(bars[0]["marker"]["color"], c.CONTROL_COLOR)
+                    self.assertEqual(next(t for t in bars if t["name"] == "A")["marker"]["color"], palette["A"])
+
+    def test_switching_control_restores_the_previous_color_and_preserves_tests(self):
+        c.update_comparison_views_json(json.dumps(self.shared_request()))
+        palette = {"C": "#112233", "A": "#445566", "B": "#778899"}
+        c.regenerate_plots(json.dumps(palette))
+        response = c.update_comparison_views_json(json.dumps(self.shared_request("A", enabled=False)))
+        self.assertEqual(response["palette"]["A"], c.CONTROL_COLOR)
+        self.assertEqual(response["palette"]["B"], palette["B"])
+        self.assertEqual(response["base_palette"], palette)
+        self.assertEqual(response["clones"], ["A", "C", "B"])
+        self.assertTrue(all(view["statistics"] == [] for view in response["window_views"].values()))
+        restored = c.update_comparison_views_json(json.dumps(self.shared_request()))
+        self.assertEqual(restored["palette"]["A"], palette["A"])
+        self.assertEqual(restored["palette"]["B"], c.CONTROL_COLOR)
+
+    def test_initial_wt_control_is_gray_and_first_without_statistics(self):
+        result = c.run_analysis(
+            "t_hr,Clone,Rep,VCD,Glc_g_L\n"
+            "0,A,1,1000000,5\n24,A,1,2000000,4\n"
+            "0,WT,1,1000000,5\n24,WT,1,2000000,3\n",
+            use_volume=False, fluor_channels="")
+        self.assertEqual(result["info"]["clones"], ["WT", "A"])
+        self.assertEqual(result["info"]["palette"]["WT"], c.CONTROL_COLOR)
+        for view in result["window_views"].values():
+            self.assertEqual(view["config"]["control"], "WT")
+            self.assertFalse(view["config"]["stats_enabled"])
+            self.assertEqual(view["statistics"], [])
+        bars = result["plots"]["bars"]["09_qGlc_Exp"]
+        self.assertEqual(bars["layout"]["xaxis"]["ticktext"][0], "WT")
 
 
 if __name__ == "__main__":

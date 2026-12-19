@@ -24,6 +24,11 @@ const WINDOW_FAMILIES = {exp: "bars", stat: "stationary", heatmap: "heatmap"};
 // Source: https://github.com/csdaw/ggprism/blob/master/data-raw/colour-palettes.yml
 const CLONE_PALETTES = {
   "clonalyzer": {
+    "name": "SFH",
+    "colors": ["#8f8d87", "#048f91", "#511992", "#b983fa",
+      "#42627a", "#b46a43", "#7a8b48", "#b15b7a"]
+  },
+  "clonalyzer_original": {
     "name": "Clonalyzer (original)",
     "colors": [
       "#000000",
@@ -151,6 +156,27 @@ const CLONE_PALETTES = {
   }
 };
 
+const CONTROL_COLOR = "#8f8d87";
+
+function selectedControl() {
+    return results?.info.comparison_settings?.control || results?.window_views.exp.config.control;
+}
+
+function controlPalette(base) {
+    const palette = {...base};
+    const control = selectedControl();
+    if (!(control in palette)) return palette;
+    const original = palette[control];
+    palette[control] = CONTROL_COLOR;
+    const alternatives = [original, ...CLONE_PALETTES.clonalyzer.colors];
+    for (const clone of Object.keys(palette)) {
+        if (clone !== control && palette[clone].toLowerCase() === CONTROL_COLOR) {
+            palette[clone] = alternatives.find(color => color.toLowerCase() !== CONTROL_COLOR && !Object.values(palette).includes(color)) || original;
+        }
+    }
+    return palette;
+}
+
 // ── DOM refs (populated after DOMContentLoaded) ────────────────────────────────
 let elInitBar, elInitMsg, elInitSection;
 let elUploadSection, elDropZone, elFileInput, elAnalyzeBtn, elAnalyzeHint;
@@ -222,7 +248,7 @@ function updateCytometrySettings() {
     channels.classList.toggle("d-none", !enabled);
     const count = document.querySelectorAll(".fluor-check:checked").length;
     document.getElementById("cytometry-status").textContent = enabled
-        ? `Activada · ${count} ${count === 1 ? "canal" : "canales"}` : "Desactivada";
+        ? `On · ${count} ${count === 1 ? "channel" : "channels"}` : "Off";
 }
 
 // ── Pyodide initialization ─────────────────────────────────────────────────────
@@ -231,16 +257,16 @@ async function initPyodide() {
         hide(document.getElementById("btn-retry-init"));
         elInitMsg.style.color = "var(--md-text)";
         await ensurePlotly();
-        setInitProgress("Loading Python runtime…", 15);
+        setInitProgress("Preparing workspace…", 15);
         setInitStep(1, "active");
         pyodide = await loadPyodide();
 
-        setInitProgress("Installing scientific packages…", 40);
+        setInitProgress("Loading analysis tools…", 40);
         setInitStep(1, "done");
         setInitStep(2, "active");
         await pyodide.loadPackage(["pandas", "numpy", "scipy"]);
 
-        setInitProgress("Loading Clonalyzer…", 80);
+        setInitProgress("Almost ready…", 80);
         setInitStep(2, "done");
         setInitStep(3, "active");
         const resp = await fetch("clonalyzer.py?v=" + Date.now());
@@ -331,6 +357,12 @@ function setupDropZone() {
         if (file) selectFile(file);
     });
     elDropZone.addEventListener("click", () => elFileInput.click());
+    elDropZone.addEventListener("keydown", e => {
+        if (e.target === elDropZone && (e.key === "Enter" || e.key === " ")) {
+            e.preventDefault();
+            elFileInput.click();
+        }
+    });
     elFileInput.addEventListener("change", e => {
         if (e.target.files[0]) selectFile(e.target.files[0]);
     });
@@ -352,7 +384,7 @@ function selectFile(file) {
 
     // Enable Analyze button
     elAnalyzeBtn.disabled = false;
-    elAnalyzeHint.textContent = `Ready · ${file.name}`;
+    elAnalyzeHint.textContent = "File ready. Choose a method and analyze.";
     elAnalyzeHint.classList.add("analyze-hint-ready");
 }
 
@@ -384,11 +416,6 @@ async function handleFile(file) {
         const csvText       = await file.text();
         const selectedMode  = document.querySelector('input[name="culture-mode"]:checked')?.value ?? "batch";
         const useVolume     = selectedMode === "fedbatch";
-        const rawFeedStart = useVolume ? document.getElementById("feed-start-hr").value.trim() : "";
-        const feedStart = rawFeedStart === "" ? null : Number(rawFeedStart);
-        if (feedStart !== null && (!Number.isFinite(feedStart) || feedStart < 0)) {
-            throw new Error("El inicio de alimentación debe ser una hora finita ≥ 0.");
-        }
         const yieldLimits = ["min-delta-glucose", "min-delta-glutamine"].map(id => {
             const raw = document.getElementById(id).value.trim();
             const value = Number(raw);
@@ -412,7 +439,6 @@ async function handleFile(file) {
 
         pyodide.globals.set("_progress_cb",    (msg, pct) => setProcessProgress(msg, pct));
         pyodide.globals.set("_csv_text",        csvText);
-        pyodide.globals.set("_feed_start_hr",   feedStart);
         pyodide.globals.set("_volume_after_sampling", document.getElementById("volume-basis").value === "after");
         pyodide.globals.set("_use_volume",      useVolume);
         pyodide.globals.set("_phase_method",    document.getElementById("phase-method").value);
@@ -421,7 +447,7 @@ async function handleFile(file) {
         pyodide.globals.set("_min_delta_glutamine", yieldLimits[1]);
 
         const pyResult = await pyodide.runPythonAsync(
-            `run_analysis(_csv_text, progress_cb=_progress_cb, use_volume=_use_volume, fluor_channels=_fluor_channels, volume_after_sampling=_volume_after_sampling, feed_start_hr=_feed_start_hr, min_delta_glucose=_min_delta_glucose, min_delta_glutamine=_min_delta_glutamine, phase_method=_phase_method)`
+            `run_analysis(_csv_text, progress_cb=_progress_cb, use_volume=_use_volume, fluor_channels=_fluor_channels, volume_after_sampling=_volume_after_sampling, min_delta_glucose=_min_delta_glucose, min_delta_glutamine=_min_delta_glutamine, phase_method=_phase_method)`
         );
 
         results = deepConvert(pyResult);
@@ -460,6 +486,7 @@ function setProcessProgress(msg, pct) {
 
 // ── Results rendering ──────────────────────────────────────────────────────────
 function displayResults(r) {
+    document.getElementById("results-file").textContent = selectedFile?.name || "";
     const notes = document.getElementById("data-quality-notes");
     notes.replaceChildren();
     for (const message of r.info.warnings || []) {
@@ -468,6 +495,7 @@ function displayResults(r) {
         notes.appendChild(li);
     }
     document.getElementById("data-quality").classList.toggle("d-none", !notes.children.length);
+    document.getElementById("data-quality-count").textContent = String(notes.children.length);
     renderColorPickers(r.info.clones, r.info.palette || {});
     setupPaletteSelector();
 
@@ -540,6 +568,11 @@ function renderColorPickers(clones, palette) {
         input.value = palette[c] || "#000000";
         input.className = "clone-color-input";
         input.title = `Color for ${c}`;
+        if (c === selectedControl()) {
+            input.disabled = true;
+            input.value = CONTROL_COLOR;
+            input.title = "Control is always gray";
+        }
         input.addEventListener("input", () => {
             document.getElementById("palette-select").value = "custom";
             showPalettePreview();
@@ -558,24 +591,21 @@ function renderColorPickers(clones, palette) {
 function setupPaletteSelector() {
     const select = document.getElementById("palette-select");
     select.replaceChildren(...Object.entries(CLONE_PALETTES).map(([key, palette]) => new Option(palette.name, key)));
-    select.appendChild(new Option("Personalizada (colores individuales)", "custom"));
+    select.appendChild(new Option("Custom colors", "custom"));
     select.value = results.info.palette_scheme || "clonalyzer";
     select.onchange = applySelectedPalette;
     showPalettePreview();
 }
 
 function showPalettePreview() {
-    const key = document.getElementById("palette-select").value;
-    const colors = CLONE_PALETTES[key]?.colors || results.info.clones.map((_, i) => document.getElementById(`clone-color-${i}`).value);
+    const colors = results.info.clones.map((_, i) => document.getElementById(`clone-color-${i}`).value);
     const preview = document.getElementById("palette-swatches");
     preview.replaceChildren(...colors.map(color => {
         const swatch = document.createElement("span");
         swatch.style.backgroundColor = color; swatch.title = color;
         return swatch;
     }));
-    document.getElementById("palette-note").textContent =
-        `${colors.length} colores · ${results.info.clones.length} clonas. ` +
-        (key !== "custom" && results.info.clones.length > colors.length ? "La paleta se repite al agotar sus colores; puedes modificar cada clona." : "Seleccionar una paleta la aplica automáticamente. Los ajustes manuales se aplican con el botón superior.");
+    document.getElementById("palette-note").textContent = "Control is always gray and appears first.";
 }
 
 async function applySelectedPalette() {
@@ -584,7 +614,16 @@ async function applySelectedPalette() {
     if (!palette) { showPalettePreview(); return; }
     try { assertWindowViewsCurrent(); }
     catch (error) { select.value = results.info.palette_scheme || "clonalyzer"; alert(error.message); return; }
-    results.info.clones.forEach((_, i) => { document.getElementById(`clone-color-${i}`).value = palette.colors[i % palette.colors.length]; });
+    let colorIndex = 0;
+    const colors = palette.colors.filter(color => color.toLowerCase() !== CONTROL_COLOR);
+    const base = {};
+    results.info.clones.forEach(clone => {
+        base[clone] = select.value === "clonalyzer" ? results.info.default_palette[clone]
+            : clone === selectedControl() ? CONTROL_COLOR : colors[colorIndex++ % colors.length];
+    });
+    results.info.base_palette = base;
+    const effective = controlPalette(base);
+    results.info.clones.forEach((clone, i) => { document.getElementById(`clone-color-${i}`).value = effective[clone]; });
     showPalettePreview();
     select.disabled = true;
     try { await applyCloneColors(); }
@@ -598,19 +637,21 @@ async function applyCloneColors() {
     try {
         assertWindowViewsCurrent();
         const clones = results.info.clones;
-        const palette = {};
+        const base = {...results.info.base_palette};
         clones.forEach((c, i) => {
             const el = document.getElementById(`clone-color-${i}`);
-            if (el) palette[c] = el.value;
+            if (el && c !== selectedControl()) base[c] = el.value;
         });
+        const palette = controlPalette(base);
 
-        pyodide.globals.set("_palette_json", JSON.stringify(palette));
+        pyodide.globals.set("_palette_json", JSON.stringify(base));
         const pyResult = await pyodide.runPythonAsync("regenerate_plots(_palette_json)");
         const newPlots = deepConvert(pyResult);
         pyResult.destroy();
 
         results.plots = newPlots;
         results.info.palette = palette;
+        results.info.base_palette = base;
         results.info.palette_scheme = document.getElementById("palette-select").value;
         renderPlotTab("tab-scatter",      newPlots.scatter);
         renderPlotTab("tab-lines",        newPlots.lines);
@@ -658,16 +699,19 @@ function renderPlotTab(tabId, plotsData) {
 
     // Build card grid, inserting section headers for __section__ sentinels
     const allEntries = Object.entries(plotsData || {});
+    let panelIndex = 0;
     container.innerHTML = allEntries.map(([fname, spec]) => {
         if (fname.startsWith("__section__")) {
             const title = fname.slice("__section__".length);
-            return `<div class="col-12"><div class="plots-section-header">${title}</div></div>`;
+            return `<div class="col-12"><div class="plots-section-header">${escapeHtml(title)}</div></div>`;
         }
+        const panel = ++panelIndex;
         return `
         <div class="col-12 ${tabId === "tab-heatmap" ? "" : "col-lg-6"} mb-4">
             <div class="card shadow-sm h-100">
                 <div class="card-header py-2 px-3 small text-muted">
-                    ${fname.replace(/_/g, " ")}
+                    <span class="figure-panel-label">${panel <= 26 ? String.fromCharCode(96 + panel) : panel}</span>
+                    <span>${escapeHtml(fname.replace(/^\d+_/, "").replace(/_/g, " "))}</span>
                 </div>
                 <div class="card-body p-1">
                     <div id="plot-${tabId}-${fname}" class="plotly-chart"></div>
@@ -694,7 +738,7 @@ function escapeHtml(value) {
 }
 
 function applyChartEdit(spec, edit) {
-    spec.layout.title = {text: edit.title};
+    spec.layout.title = {...spec.layout.title, text: edit.title};
     spec.layout.margin = {...spec.layout.margin, t: Math.max(spec.layout.margin?.t || 20, edit.title ? 55 : 20)};
     for (const axis of ["xaxis", "yaxis"]) {
         if (axis === "xaxis" && spec.layout.meta?.clone_axis) {
@@ -785,22 +829,21 @@ function setupWindowViews(views) {
     for (const slot of ["exp", "stat", "heatmap"]) {
         const panel = document.getElementById(`window-controls-${slot}`);
         const config = views[slot].config;
-        const phaseLabel = slot === "exp" ? "exponencial" : "estacionaria";
-        panel.innerHTML = `<h3 class="md-section-title">${slot === "heatmap" ? "Heatmap Z por parámetro" : `Parámetros de la fase ${phaseLabel}`}</h3>
-            <p class="small text-muted">${slot === "heatmap" ? "La ventana sigue la fase seleccionada en las pestañas de barras. El color representa Z; ● indica diferencia significativa vs control cuando activas la estadística." : "El cálculo se actualiza al cambiar inicio o fin. Solo se usan intervalos completos dentro de la ventana."}</p>
-            <p class="small text-muted">Control, estadística y α se comparten entre estas pestañas. El control aparece primero en las gráficas.</p>
+        const phaseLabel = slot === "exp" ? "Exponential" : "Stationary";
+        panel.innerHTML = `<h3 class="md-section-title">${slot === "heatmap" ? "Z-score by parameter" : `${phaseLabel} window`}</h3>
+            <p class="small text-muted">${slot === "heatmap" ? "Color shows Z-score. Dots mark significant differences." : "Change the window to update your figures."}</p>
             <div class="window-fields">
-            ${slot === "heatmap" ? `<label>Fase<select name="phase" class="form-select form-select-sm"><option value="exp">Exponencial</option><option value="stat">Estacionaria</option></select></label><div>Ventana: <output data-role="window"></output></div>` :
-              `<label>Inicio (h)<input id="${slot}-window-start" name="start" type="number" min="0" step="any" class="form-control form-control-sm" value="${config.start}"></label>
-               <label>Fin (h)<input id="${slot}-window-end" name="end" type="number" min="0" step="any" class="form-control form-control-sm" value="${config.end}"></label>`}
-            <label class="window-stats-toggle"><input id="${slot}-stats" name="stats" type="checkbox"> Estadística vs control (opcional)</label>
-            <label>Clona control<select id="${slot}-control" name="control" class="form-select form-select-sm"></select></label>
+            ${slot === "heatmap" ? `<label>Phase<select name="phase" class="form-select form-select-sm"><option value="exp">Exponential</option><option value="stat">Stationary</option></select></label><div>Window: <output data-role="window"></output></div>` :
+              `<label>Start (h)<input id="${slot}-window-start" name="start" type="number" min="0" step="any" class="form-control form-control-sm" value="${config.start}"></label>
+               <label>End (h)<input id="${slot}-window-end" name="end" type="number" min="0" step="any" class="form-control form-control-sm" value="${config.end}"></label>`}
+            <label class="window-stats-toggle"><input id="${slot}-stats" name="stats" type="checkbox"> Compare to control</label>
+            <label>Control<select id="${slot}-control" name="control" class="form-select form-select-sm"></select></label>
             <label>α<select name="alpha" class="form-select form-select-sm"><option value="0.05">0.05</option><option value="0.01">0.01</option><option value="0.001">0.001</option></select></label>
-            <button class="btn-md-outlined" type="button" data-action="recalculate">Recalcular</button></div>
+            <button class="btn-md-outlined" type="button" data-action="recalculate">Update</button></div>
             <p class="small mt-2 mb-1" data-role="status" role="status" aria-live="polite"></p>
-            <ul class="small window-notes" data-role="notes"></ul>
-            <details class="window-comparisons d-none"><summary>Comparaciones contra control (Welch bilateral + Holm)</summary>
-              <div class="table-responsive mt-2"><table class="table table-sm small"><thead><tr><th>Parámetro</th><th>Clona</th><th>Control</th><th>n clona</th><th>n control</th><th>Diferencia</th><th>p</th><th>p Holm</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
+            <details class="window-coverage"><summary>Coverage notes</summary><ul class="small window-notes" data-role="notes"></ul></details>
+            <details class="window-comparisons d-none"><summary>Comparisons · Welch + Holm</summary>
+              <div class="table-responsive mt-2"><table class="table table-sm small"><thead><tr><th>Parameter</th><th>Clone</th><th>Control</th><th>n clone</th><th>n control</th><th>Difference</th><th>p</th><th>p Holm</th><th>Status</th></tr></thead><tbody></tbody></table></div>
             </details>`;
         const control = panel.querySelector('[name="control"]');
         for (const clone of results.info.clones) control.appendChild(new Option(clone, clone));
@@ -833,7 +876,7 @@ function scheduleWindowUpdate(slot, delay = 0) {
         dirtyWindowViews.add(viewSlot);
         document.getElementById(WINDOW_GALLERIES[viewSlot]).classList.add("view-stale");
         const panel = document.getElementById(`window-controls-${viewSlot}`);
-        panel.querySelector('[data-role="status"]').textContent = "Recalculando todas las vistas…";
+        panel.querySelector('[data-role="status"]').textContent = "Updating figures…";
         panel.querySelector('[name="alpha"]').disabled = !panel.querySelector('[name="stats"]').checked;
     }
     const version = comparisonTask.version, session = windowSession;
@@ -867,7 +910,7 @@ function scheduleWindowUpdate(slot, delay = 0) {
                 if (session === windowSession && version === comparisonTask.version) {
                     for (const viewSlot of Object.keys(WINDOW_GALLERIES)) {
                         document.querySelector(`#window-controls-${viewSlot} [data-role="status"]`).textContent =
-                            `No actualizado: ${error.message}. Se muestran los resultados anteriores.`;
+                            `Update failed: ${error.message}. Previous results shown.`;
                     }
                 }
             }
@@ -877,20 +920,20 @@ function scheduleWindowUpdate(slot, delay = 0) {
 
 function applyComparisonViews(response) {
     const oldClones = results.info.clones;
-    const colors = Object.fromEntries(oldClones.map((clone, i) =>
-        [clone, document.getElementById(`clone-color-${i}`)?.value || results.info.palette[clone]]));
     const changed = JSON.stringify(oldClones) !== JSON.stringify(response.clones);
+    const paletteChanged = response.clones.some(clone => results.info.palette[clone] !== response.palette[clone]);
     results.info.clones = response.clones;
     results.info.comparison_settings = response.settings;
+    results.info.palette = response.palette;
+    results.info.base_palette = response.base_palette;
     results.comparison_settings = response.settings;
     Object.assign(results.plots, response.plots);
     for (const slot of Object.keys(WINDOW_GALLERIES)) applyWindowView(slot, response.window_views[slot]);
     for (const [family, tab] of [["scatter", "tab-scatter"], ["lines", "tab-lines"], ["correlations", "tab-correlations"]]) {
         if (response.plots[family]) renderPlotTab(tab, response.plots[family]);
     }
+    if (changed || paletteChanged) renderColorPickers(response.clones, response.palette);
     if (changed) {
-        renderColorPickers(response.clones, colors);
-        showPalettePreview();
         const rank = clone => response.clones.indexOf(clone);
         for (const select of document.querySelectorAll('.window-controls [name="control"], #multi-clone')) {
             const selected = select.value;
@@ -900,6 +943,13 @@ function applyComparisonViews(response) {
         }
         document.querySelectorAll('#custom-corr-gallery .js-plotly-plot, #multi-axis-gallery .js-plotly-plot').forEach(plot => {
             const traces = [...plot.data].sort((a, b) => rank(a.meta?.clone) - rank(b.meta?.clone));
+            if (plot.closest('#custom-corr-gallery')) {
+                for (const trace of traces) {
+                    const color = response.palette[trace.meta?.clone];
+                    if (color && trace.marker) trace.marker.color = color;
+                    if (color && trace.line) trace.line.color = color;
+                }
+            }
             Plotly.react(plot, traces, plot.layout, PLOTLY_CONFIG);
         });
     }
@@ -912,25 +962,26 @@ function applyWindowView(slot, view) {
     const panel = document.getElementById(`window-controls-${slot}`);
     const config = view.config;
     panel.querySelector('[data-role="status"]').textContent =
-        `${config.start}–${config.end} h · ${config.stats_enabled ? `Welch vs ${config.control}; Holm; α=${config.alpha}` : "Estadística desactivada"}`;
+        `${config.start} to ${config.end} h · ${config.stats_enabled ? `Welch vs ${config.control} · Holm · α=${config.alpha}` : "Statistics off"}`;
     const output = panel.querySelector('[data-role="window"]');
-    if (output) output.textContent = `${config.start}–${config.end} h`;
+    if (output) output.textContent = `${config.start} to ${config.end} h`;
     const notes = panel.querySelector('[data-role="notes"]');
     notes.replaceChildren(...view.notes.map(note => {
         const li = document.createElement("li"); li.textContent = note; return li;
     }));
+    panel.querySelector(".window-coverage").classList.toggle("d-none", !view.notes.length);
     const table = panel.querySelector("tbody");
-    const statuses = {ok: "Calculado", insufficient_replicates: "Faltan cultivos (≥2/grupo)", zero_variance: "Variación nula", undefined_test: "No calculable"};
+    const statuses = {ok: "Calculated", insufficient_replicates: "Needs ≥2 cultures per group", zero_variance: "Zero variance", undefined_test: "Unavailable"};
     table.replaceChildren(...view.statistics.map(row => {
         const tr = document.createElement("tr");
-        const format = value => value == null ? "—" : Number(value).toPrecision(4);
+        const format = value => value == null ? "N/A" : Number(value).toPrecision(4);
         for (const value of [row.label, row.clone, row.control, row.n_clone, row.n_control,
             format(row.difference), format(row.p_value), format(row.p_adjusted), statuses[row.status] || row.status]) {
             const td = document.createElement("td"); td.textContent = value; tr.appendChild(td);
         }
         return tr;
     }));
-    panel.querySelector("details").classList.toggle("d-none", !config.stats_enabled);
+    panel.querySelector(".window-comparisons").classList.toggle("d-none", !config.stats_enabled);
     dirtyWindowViews.delete(slot);
     const gallery = document.getElementById(WINDOW_GALLERIES[slot]);
     gallery.classList.remove("view-stale");
@@ -938,7 +989,7 @@ function applyWindowView(slot, view) {
 }
 
 function assertWindowViewsCurrent() {
-    if (dirtyWindowViews.size) throw new Error("Hay ventanas pendientes o inválidas. Revisa los controles de barras/heatmap antes de exportar o cambiar colores.");
+    if (dirtyWindowViews.size) throw new Error("Check the phase windows before exporting or changing colors.");
 }
 
 // ── ZIP download ───────────────────────────────────────────────────────────────
@@ -995,7 +1046,7 @@ async function downloadZip() {
         console.error(err);
     } finally {
         btn.disabled    = false;
-        btn.textContent = "⬇ Download results (.zip)";
+        btn.textContent = "Download ZIP";
     }
 }
 
@@ -1361,9 +1412,9 @@ function analyzeAnother() {
     elDropZone.querySelector(".dz-filename").textContent = "";
     elDropZone.classList.remove("dz-ready");
 
-    // Disable Analyze button and clear hint
+    // Return to the initial upload instruction.
     elAnalyzeBtn.disabled = true;
-    elAnalyzeHint.textContent = "";
+    elAnalyzeHint.textContent = "Upload a CSV to continue.";
     elAnalyzeHint.classList.remove("analyze-hint-ready");
 
     hide(elResultsSection);

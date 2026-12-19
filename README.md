@@ -53,12 +53,12 @@ Drag your CSV onto the drop zone or click to browse. The app accepts European de
 
 <br>
 
-**Step 2 — Choose culture mode and feeding onset**
+**Step 2 — Choose culture mode**
 
 Select **Batch** for concentration-based calculations or **Fed-batch** for the hybrid mass-balance approach.
-Only Fed-batch displays the feeding settings: leave the first-feeding hour blank to detect it from
-`is_post_feed` separately for each culture, or enter a common hour manually. Volume recording
-convention is also configured here. The onset is independent of growth-phase summary windows.
+Fed-batch detects feeding onset automatically from the first `is_post_feed = TRUE`
+sample in each Clone × Replicate. There is no manual onset field in the interface.
+Only Fed-batch displays the volume recording convention. Phase windows are independent.
 
 <br>
 
@@ -297,11 +297,12 @@ Process variables (`OsM`, `pH`, `O2`, `CO2`) are also available in the time-seri
 
 See the [change log](CHANGELOG.md) for the consolidated history, validation and implementation commits.
 
-- **Compact upload settings:** cytometry is collapsed and opt-in; growth-phase windows are configured in bar tabs. Only Fed-batch shows feeding onset and volume convention.
-- **Automatic or manual feeding onset:** a manual hour cannot be later than a recorded post-feed sample, and still requires pre/post measurements and volumes. Intervals containing an unmeasured onset are excluded rather than interpreting feed input as metabolism; subsequent specific rates remain available and incomplete cumulative integrals stay unknown.
+- **SFH figure style:** serif typography, black axes and outward ticks, no grid, black outlines and white replicate points on bars. Known SFH clones keep their colors across subsets. The same style is used in custom views and PNG/PDF exports. Other palettes and individual overrides remain available.
+- **Compact upload settings:** cytometry is collapsed and opt-in; growth-phase windows are configured in bar tabs. Only Fed-batch shows the volume convention and an automatic feed detection note.
+- **Automatic feeding onset:** the interface uses `is_post_feed` independently for each culture. The Python API retains its optional manual onset parameter for compatibility.
 
 - **Exponential and stationary bars:** independent editable windows recalculate automatically from the loaded data. Optional Welch tests compare independent cultures against a selected clone control, with Holm correction and downloadable p-value tables.
-- **Shared comparison settings:** selecting a control, enabling statistics or changing α in any comparison tab updates all three. The control is displayed first across plots and legends while clone colors are preserved. The dataset summary cards have been removed.
+- **Shared comparison settings:** selecting a control, enabling statistics or changing α in any comparison tab updates all three. The control is always gray and displayed first across plots and legends, in every palette. Changing control restores the previous clone color. WT is selected initially when present. The dataset summary cards have been removed.
 - **Z-score heatmap:** standardized clone means per parameter, following the selected phase window; optional significance dots use tests on culture-level values and Holm correction across the heatmap.
 - **Prism palettes:** automatic clone colors from eight ggprism schemes, plus individual color overrides. Windows and statistical settings survive palette changes.
 - [Window comparisons, statistical methods, palettes and exports](docs/comparaciones.md) are documented in detail.

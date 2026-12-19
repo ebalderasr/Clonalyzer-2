@@ -22,10 +22,13 @@ estimados, los resultados dependen de sus supuestos; el CSV actual no distingue
 automáticamente una estimación de una medición. La procedencia debe documentarse
 con el conjunto de datos.
 
-El inicio de alimentación puede detectarse por cultivo o indicarse manualmente.
-Una hora manual no sustituye las mediciones: un intervalo que cruza un inicio
-sin una base post-feed en ese límite se excluye. Las ventanas de las pestañas
-de barras son independientes de este ajuste.
+En la interfaz, el inicio de alimentación se detecta automáticamente desde la
+primera fila `is_post_feed = TRUE` de cada `Clone × Rep`. No se solicita una hora
+manual. Las ventanas de barras son independientes de esta detección.
+
+La API de Python conserva el parámetro manual opcional para compatibilidad.
+No sustituye las mediciones: un intervalo que cruza un inicio sin una base
+post-feed en ese límite se excluye.
 
 ## Volúmenes y muestreo
 

@@ -41,8 +41,9 @@ pestañas:** modificarlos en una actualiza todas. Las ventanas exponencial y
 estacionaria conservan sus límites independientes.
 El control aparece siempre primero en barras, heatmap, series temporales,
 leyendas y comparaciones personalizadas. Las demás clonas conservan su orden
-relativo original. Elegir otro control conserva los colores asignados a cada
-clona; aplicar una paleta asigna los colores según el orden actual.
+relativo original. El control siempre es gris (`#8f8d87`), con cualquier paleta.
+Al cambiar de control, la clona anterior recupera su color. WT se elige como
+control inicial cuando está presente. La selección no activa las pruebas.
 Los cambios inválidos quedan señalados y bloquean la exportación hasta corregirlos,
 para evitar descargar resultados de una configuración anterior.
 El recálculo compartido es atómico: si una ventana es inválida, las tres vistas
@@ -105,8 +106,10 @@ Referencia: [SciPy: zscore](https://docs.scipy.org/doc/scipy/reference/generated
 
 ## Paletas
 
-El selector asigna colores automáticamente en el orden de clonas mostrado.
-Se mantienen los selectores individuales y el botón para aplicar ajustes manuales.
+El selector asigna colores a las clonas distintas del control. Este queda gris
+y primero en todas las barras, incluso con la estadística desactivada. Su color
+no se puede editar. Las demás clonas conservan sus selectores individuales.
+La paleta inicial usa los colores de `cho-fedbatch-sfh/scripts/estilo.py`.
 Se incluyen **Colors, Colorblind Safe, Floral, Waves, Starry, Pearl, Shades of Gray
 y Prism Light**, con valores RGB del [catálogo ggprism](https://github.com/csdaw/ggprism/blob/master/data-raw/colour-palettes.yml),
 que reproduce esquemas de Prism. [GraphPad describe los esquemas Floral,
