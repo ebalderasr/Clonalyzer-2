@@ -43,24 +43,24 @@ independent cultures and export the figures and their underlying tables.
 ## 1. Open your workspace
 
 Open **[the live app](https://ebalderasr.github.io/Clonalyzer-2/)** in a desktop
-browser. Wait for the analysis tools to finish loading; the first visit may take
-longer while libraries download.
+browser. The analysis engine loads in the background while you choose your file;
+the first visit takes longer.
 
-Your input file is processed in your browser. There is no file-upload service or
-account. An internet connection is needed for the initial library downloads.
+Your file is processed in your browser: no upload, no account. An internet
+connection is needed to download the libraries.
 
-For a first walkthrough, save [synthetic-demo.csv](examples/synthetic-demo.csv)
-using GitHub’s **Download raw file** button. It contains three arbitrary groups,
-three replicates per group and nine timepoints. Its numbers are generated from
-simple constants and arithmetic, not measurements.
+For a first walkthrough, click **Try example data**. It loads
+[synthetic-demo.csv](examples/synthetic-demo.csv): three arbitrary groups, three
+replicates each and nine timepoints, generated from simple arithmetic.
 
 ## 2. Load a CSV
 
-Drop your file onto **Upload data**, or click the drop zone to choose it.
-The file name appears when the CSV is ready. Use **View format** to inspect the
-expected headers and optional fields.
+Drop your file onto **Data**, or click to choose it. Clonalyzer shows what it found
+(clones, cultures, samples, time range and measurements) and names any missing
+required column before you run the analysis. **Template** downloads a CSV with every
+supported header; **Column names and units** lists them.
 
-<img src="docs/screenshots/01-upload.png" alt="The actual upload screen with synthetic-demo.csv selected, Batch mode and Integral balance" width="1440" />
+<img src="docs/screenshots/01-upload.png" alt="Setup screen with synthetic-demo.csv loaded: file summary, measurements found and Batch mode" width="1440" />
 
 Only four columns are required:
 
@@ -99,7 +99,7 @@ discarded. One pre/post pair at the same time is allowed and ordered automatical
 
 ## 3. Choose your analysis
 
-Match **Culture mode** to the records in your CSV:
+Match **Culture mode** to your CSV. A notice appears if the file does not fit the mode:
 
 | Mode | Calculation | Additional input |
 |---|---|---|
@@ -110,27 +110,27 @@ In Fed-batch, choose whether `Vol_mL` was recorded **before or after withdrawing
 the sample**. `Vol_Removed_mL` enables correction for withdrawn material. Feeding
 onset is detected separately for each group and replicate.
 
-Keep **Integral balance** for phase rates based on total balances and matching
-cell exposure. **Duration-weighted mean** is available for reproducing earlier
-interval-averaging behavior; the two estimators can differ.
+**Flow cytometry** starts off. Turn it on and choose the channels to include.
 
-**Flow cytometry** starts off. Enable it only when needed and select the channels
-to include. **Yield thresholds** lets you change minimum consumption filters;
-these are software screening defaults, not instrument precision specifications.
+**Advanced** holds two settings most analyses can leave alone:
 
-Click **Analyze data**. The walkthrough keeps Batch, Integral balance and
-cytometry off.
+- **Phase rates.** Keep *Integral balance*, based on total balances and matching cell
+  exposure. *Duration-weighted mean* reproduces earlier behavior; the two can differ.
+- **Minimum consumption.** Yields below it are not reported. The defaults are software
+  screening limits, not instrument precision.
+
+Click **Analyze**. You can return to **Setup** at any time, change a setting and run
+the same file again.
 
 ## 4. Explore your results
 
-Use the tabs above the figures to move between views. Hover for individual values,
-click legend entries to show or hide a group, and use the chart toolbar to zoom,
-reset axes or save an image.
+Use the side menu to move between views. Hover over a chart for values and its toolbar
+(zoom, reset, save image); click legend entries to show or hide a group.
 
 | View | Use it to |
 |---|---|
-| **Scatter** | Inspect individual replicate measurements over time |
 | **Mean ± SD** | Follow each group’s average trajectory and variability |
+| **Replicates** | Inspect individual replicate measurements over time |
 | **Exponential / Stationary** | Summarize complete intervals within independent windows |
 | **Heatmap** | Compare changes against a control across both windows, or switch to Z-score |
 | **Correlations** | Explore pairwise relationships between available variables |
@@ -147,7 +147,7 @@ In **Exponential** or **Stationary**, set the start and end times. Only complete
 intervals inside the window contribute. Changes update the figures and exports.
 The example starts with 0–96 h and 96–192 h.
 
-Choose any group as **Control**. To add comparisons, enable **Compare to control**
+Choose any group as **Control** in the top bar. To add comparisons, enable **Test vs control**
 and select **Welch + Holm** or **ANOVA + Tukey**, with the desired α. Each
 independent culture contributes one phase estimate; timepoints do not become
 independent replicates for these tests.
@@ -157,7 +157,7 @@ independent replicates for these tests.
 Open **Heatmap** to see both windows together. The default view shows percent
 change relative to your control; the color scale saturates at ±100%, while labels
 retain the actual percentage. Hatched cells indicate missing or unstable references.
-Switch **View** to Z-score for standardization across group means.
+Switch **Show** to Z-score for standardization across group means.
 
 <img src="docs/screenshots/04-heatmap.png" alt="Actual percent-change heatmap for the synthetic example, with exponential and stationary windows side by side" width="1440" />
 
@@ -168,7 +168,7 @@ for statistical families, reference screening and coverage rules.
 ## 6. Make the figures yours
 
 Open **Figure options** to select a palette, edit individual colors or choose the
-descriptive cell-integral view. Open **Customize chart** below a standard chart to
+descriptive cell-integral view. Click the pencil on a chart to
 change its title, labels, axis limits, log scales, marker size, line width and
 SD bars. These settings are used in ZIP and PDF exports.
 
@@ -181,16 +181,16 @@ SD bars. These settings are used in ZIP and PDF exports.
 
 ## 7. Export your work
 
-Use **Download ZIP** for the figures and their source tables, or **PDF Report**
+Use **Download ZIP** for the figures and their source tables, or **PDF report**
 to select charts and a report layout.
 
 | Export | What you get |
 |---|---|
 | **ZIP** | Processed kinetics, current per-culture window summaries, statistics, heatmap values, PNGs and JSON calculation/chart settings |
-| **Full PDF** | A4 landscape report with a cover and one selected chart per page |
-| **Compact PDF** | Letter portrait report with up to eight selected charts per page |
+| **PDF · Full** | A4 landscape report with a cover and one selected chart per page |
+| **PDF · Compact** | Letter portrait report with up to eight selected charts per page |
 
-<img src="docs/screenshots/06-export.png" alt="Actual PDF Report selector with chart checkboxes and Compact PDF and Full PDF buttons" width="1440" />
+<img src="docs/screenshots/06-export.png" alt="PDF report selector with grouped chart checkboxes and the Compact and Full layouts" width="1440" />
 
 Exports use the current windows, control and figure settings. Fix invalid windows
 before exporting; stale results are blocked. To start again, select **New analysis**.
@@ -199,7 +199,7 @@ before exporting; stale results are blocked. To start again, select **New analys
 
 | If you see… | Check… |
 |---|---|
-| A loading error | Your connection and access to external libraries, then **Retry loading** |
+| A loading error | Your connection and access to external libraries, then **Retry** |
 | A CSV error | Exact headers, numeric values and duplicate group/replicate/time rows |
 | A missing rate or yield | Measurements at both interval endpoints, coverage notes and yield consumption thresholds |
 | A feeding warning | Whether Batch or Fed-batch matches the data and whether post-feed markers are correct |

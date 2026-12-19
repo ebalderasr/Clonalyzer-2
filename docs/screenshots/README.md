@@ -24,7 +24,7 @@ NODE_PATH=/tmp/clonalyzer-capture/node_modules node scripts/capture-manual.cjs
 ```
 
 The capture requires internet access for the app's external libraries. It loads
-`examples/synthetic-demo.csv` through the upload UI and clicks **Analyze data**.
+`examples/synthetic-demo.csv` through the upload UI and clicks **Analyze**.
 The walkthrough uses Batch mode, Integral balance, cytometry off, the default
 0–96 h and 96–192 h windows, and Reference as the control. Comparison captures
 enable Welch + Holm at α = 0.05. Desktop captures are 1440 px wide; the mobile

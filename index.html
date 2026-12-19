@@ -42,554 +42,294 @@
   <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
-  <link rel="stylesheet" href="style.css?v=20261219-brand-manual" />
+  <link rel="stylesheet" href="style.css?v=20261219-ui" />
 </head>
 
 <body>
+
+  <!-- Icons: one local sprite, no icon font. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+      <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 15l2 2 4-4"/></symbol>
+      <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5"/></symbol>
+      <symbol id="i-palette" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+      <symbol id="i-warning" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/></symbol>
+      <symbol id="i-lines" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/></symbol>
+      <symbol id="i-scatter" viewBox="0 0 24 24"><circle cx="6" cy="17" r="2"/><circle cx="11" cy="9" r="2"/><circle cx="17" cy="14" r="2"/><circle cx="19" cy="5" r="2"/></symbol>
+      <symbol id="i-bars" viewBox="0 0 24 24"><path d="M6 20v-6M12 20V4M18 20V10"/></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18"/></symbol>
+      <symbol id="i-axes" viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-5 3 3 6-7"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    </defs>
+  </svg>
 
   <!-- ── Header ─────────────────────────────────────────────────────────────── -->
   <header class="hc-header">
     <div class="hc-header-brand">
       <div class="hc-logo" aria-hidden="true">
-        <img src="assets/brand/clonalyzer-mark.svg" alt="" width="42" height="42" />
+        <img src="assets/brand/clonalyzer-mark.svg" alt="" width="32" height="32" />
       </div>
-      <div class="hc-header-text">
-        <div class="hc-title-line">
-          <h1>Clonalyzer<span class="brand-version">2</span></h1>
-          <p class="hc-tagline">Cell culture analysis</p>
-        </div>
-      </div>
+      <h1>Clonalyzer<span class="brand-version">2</span></h1>
     </div>
+    <nav class="stepper" aria-label="Analysis steps">
+      <button id="step-setup" type="button" class="step" aria-current="step"><span class="step-dot">1</span>Setup</button>
+      <span class="step-line" aria-hidden="true"></span>
+      <button id="step-results" type="button" class="step" disabled><span class="step-dot">2</span>Results</button>
+    </nav>
     <div class="hc-header-right">
-      <button class="btn-md-text" data-bs-toggle="modal" data-bs-target="#methodsModal">
-        Methods
-      </button>
+      <button class="btn-md-text-sm" data-bs-toggle="modal" data-bs-target="#methodsModal">Methods</button>
     </div>
   </header>
 
   <main class="md-main">
 
-    <div class="workspace-heading">
-      <div>
-        <h2>Culture kinetics &amp; <em>clone comparison.</em></h2>
-        <p class="workspace-description">Upload your data. Choose a method. Compare your clones.</p>
-      </div>
-      <p class="workspace-note"><span class="local-indicator" aria-hidden="true"></span>Local analysis<br><span>Your data stays in your browser.</span></p>
-    </div>
+    <!-- ── Setup ─────────────────────────────────────────────────────────────── -->
+    <div id="upload-section">
 
-    <!-- ── Python init ───────────────────────────────────────────────────────── -->
-    <div id="init-section" class="md-card text-center" style="padding: 56px 24px 48px;">
-      <div class="md-spinner"></div>
-      <p id="init-msg" style="font-size:15px;font-weight:500;color:var(--md-text);margin:0 0 6px;">
-        Preparing your workspace…
-      </p>
-      <p style="font-size:12px;color:var(--md-text-secondary);margin:0 0 24px;">
-        First load takes about 30 seconds.
-      </p>
-      <div class="md-progress-track mx-auto" style="max-width:360px;">
-        <div id="init-bar" class="md-progress-bar" style="width:0%"
-             role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
-        </div>
-      </div>
-      <ul class="init-steps" id="init-steps">
-        <li class="init-step active" id="init-step-1">
-          <span class="init-step-dot">1</span>
-          Runtime
-        </li>
-        <li class="init-step" id="init-step-2">
-          <span class="init-step-dot">2</span>
-          Analysis tools
-        </li>
-        <li class="init-step" id="init-step-3">
-          <span class="init-step-dot">3</span>
-          Clonalyzer engine
-        </li>
-      </ul>
-    </div>
-
-    <!-- ── Upload ────────────────────────────────────────────────────────────── -->
-    <div id="upload-section" class="md-card d-none">
+      <div id="analysis-error" class="callout callout-error d-none" role="alert"></div>
 
       <div class="analysis-layout">
-      <section class="data-panel" aria-labelledby="data-heading">
-      <div class="section-heading"><span class="section-index">01</span><h2 id="data-heading">Upload data</h2></div>
-      <p class="md-card-subtitle">One CSV with all clones and replicates.</p>
-
-      <!-- ① Drop zone -->
-      <div id="drop-zone" class="md-drop-zone" role="button" tabindex="0" aria-label="Choose a culture CSV file">
-        <!-- Default state -->
-        <div class="dz-default-state">
-          <div class="md-upload-icon">
-            <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-              <polyline points="17 8 12 3 7 8"/>
-              <line x1="12" y1="3" x2="12" y2="15"/>
-            </svg>
-          </div>
-          <p class="md-drop-title">Drop your CSV file here</p>
-          <p class="md-drop-sub">or <span class="browse-link">browse files</span></p>
-          <span class="file-type-note">.csv files</span>
+      <section class="md-card" aria-labelledby="data-heading">
+        <div class="card-heading">
+          <h2 id="data-heading">Data</h2>
+          <span class="privacy-note"><span class="local-indicator" aria-hidden="true"></span>Stays in your browser</span>
         </div>
-        <!-- File selected state -->
-        <div class="dz-file-state d-none">
-          <div class="md-upload-icon dz-icon-ready">
-            <svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-              <polyline points="14 2 14 8 20 8"/>
-              <polyline points="9 15 11 17 15 13"/>
-            </svg>
+
+        <div id="drop-zone" class="md-drop-zone" role="button" tabindex="0" aria-label="Choose a culture CSV file">
+          <div class="dz-default-state">
+            <svg class="icon dz-icon" aria-hidden="true"><use href="#i-upload"/></svg>
+            <p class="md-drop-title">Drop your CSV here</p>
+            <p class="md-drop-sub">or <span class="browse-link">browse files</span></p>
           </div>
-          <p class="md-drop-title dz-filename">file.csv</p>
-          <p class="md-drop-sub">Click to change file</p>
+          <div class="dz-file-state d-none">
+            <svg class="icon dz-icon" aria-hidden="true"><use href="#i-file"/></svg>
+            <p class="md-drop-title dz-filename"></p>
+            <p class="md-drop-sub"><span class="browse-link">Change file</span></p>
+          </div>
         </div>
         <input id="file-input" type="file" accept=".csv" class="d-none" />
-      </div>
 
-      <!-- Format hint link -->
-      <p class="csv-hint-link">
-        Need a template?
-        <a href="#csv-spec" data-bs-toggle="collapse" style="color:var(--md-primary);text-decoration:none;font-weight:500;">
-          View format ▾
-        </a>
-      </p>
+        <!-- Filled from the selected file, before the analysis -->
+        <div id="file-summary" class="d-none" aria-live="polite">
+          <dl class="file-stats">
+            <div><dt>Clones</dt><dd id="stat-clones"></dd></div>
+            <div><dt>Cultures</dt><dd id="stat-cultures"></dd></div>
+            <div><dt>Samples</dt><dd id="stat-samples"></dd></div>
+            <div><dt>Time (h)</dt><dd id="stat-time"></dd></div>
+          </dl>
+          <ul id="file-columns" class="chips" aria-label="Measurements found"></ul>
+        </div>
+        <div id="file-error" class="callout callout-error d-none" role="alert"></div>
 
-      <!-- CSV format reference (collapsible) -->
-      <div id="csv-spec" class="collapse mb-4">
-        <div class="csv-preview-wrap">
+        <div class="data-actions">
+          <button id="btn-example" type="button" class="btn-md-outlined">Try example data</button>
+          <button id="btn-template" type="button" class="btn-md-text-sm"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Template</button>
+        </div>
 
-          <!-- Legend -->
-          <div class="csv-legend">
-            <span class="csv-legend-item">
-              <span class="csv-legend-swatch csv-swatch-req"></span>Required columns
-            </span>
-            <span class="csv-legend-item">
-              <span class="csv-legend-swatch csv-swatch-opt"></span>Optional measurements and process variables
-            </span>
-            <span class="csv-legend-item">
-              <span class="csv-legend-swatch csv-swatch-opt"></span>Optional columns (flow cytometry)
-            </span>
-            <span class="csv-legend-item">
-              <span class="csv-legend-swatch csv-swatch-ign"></span>Row ignored by the analyzer
-            </span>
-          </div>
-
-          <!-- Scrollable table -->
+        <details id="csv-spec" class="csv-spec">
+          <summary>Column names and units</summary>
           <div class="csv-scroll">
-            <table class="csv-table">
-              <thead>
-                <tr>
-                  <th class="csv-th-rownum"></th>
-                  <th class="csv-th-req">t_hr</th>
-                  <th class="csv-th-req">Clone</th>
-                  <th class="csv-th-req">Rep</th>
-                  <th class="csv-th-opt">is_post_feed</th>
-                  <th class="csv-th-req">VCD</th>
-                  <th class="csv-th-opt">DCD</th>
-                  <th class="csv-th-opt">Viab_pct</th>
-                  <th class="csv-th-opt">rP_mg_L</th>
-                  <th class="csv-th-opt">Glc_g_L</th>
-                  <th class="csv-th-opt">Lac_g_L</th>
-                  <th class="csv-th-opt">Gln_mM</th>
-                  <th class="csv-th-opt">Glu_mM</th>
-                  <th class="csv-th-opt">OsM</th>
-                  <th class="csv-th-opt">pH</th>
-                  <th class="csv-th-opt">O2</th>
-                  <th class="csv-th-opt">CO2</th>
-                  <th class="csv-th-opt">Vol_mL</th>
-                  <th class="csv-th-opt">GFP_mean</th>
-                  <th class="csv-th-opt">GFP_std</th>
-                  <th class="csv-th-opt">TMRM_mean</th>
-                  <th class="csv-th-opt">TMRM_std</th>
-                  <th class="csv-th-opt">Bodipy_mean</th>
-                  <th class="csv-th-opt">Bodipy_std</th>
-                  <th class="csv-th-opt">CellROX_mean</th>
-                  <th class="csv-th-opt">CellROX_std</th>
-                </tr>
-              </thead>
-              <tbody>
-                <!-- Row 1: human-readable labels (ignored) -->
-                <tr class="csv-tr-ignored">
-                  <td class="csv-td-rownum">1</td>
-                  <td>Time (h)</td><td>Clone</td><td>Replicate</td><td>Post-feed?</td>
-                  <td>VCD (cells/mL)</td><td>DCD (cells/mL)</td><td>Viability %</td><td>Product (mg/L)</td>
-                  <td>Glucose (g/L)</td><td>Lactate (g/L)</td><td>Glutamine (mM)</td><td>Glutamate (mM)</td>
-                  <td>Osmolarity (mOsm/kg)</td><td>pH</td><td>O2</td><td>CO2</td><td>Volume (mL)</td>
-                  <td class="csv-td-opt">GFP mean</td><td class="csv-td-opt">GFP SD</td>
-                  <td class="csv-td-opt">TMRM mean</td><td class="csv-td-opt">TMRM SD</td>
-                  <td class="csv-td-opt">BODIPY mean</td><td class="csv-td-opt">BODIPY SD</td>
-                  <td class="csv-td-opt">CellROX mean</td><td class="csv-td-opt">CellROX SD</td>
-                </tr>
-                <!-- Row 2: exact column names (what the analyzer reads) -->
-                <tr class="csv-tr-colnames">
-                  <td class="csv-td-rownum">2</td>
-                  <td>t_hr</td><td>Clone</td><td>Rep</td><td>is_post_feed</td>
-                  <td>VCD</td><td>DCD</td><td>Viab_pct</td><td>rP_mg_L</td>
-                  <td>Glc_g_L</td><td>Lac_g_L</td><td>Gln_mM</td><td>Glu_mM</td>
-                  <td>OsM</td><td>pH</td><td>O2</td><td>CO2</td><td>Vol_mL</td>
-                  <td class="csv-td-opt">GFP_mean</td><td class="csv-td-opt">GFP_std</td>
-                  <td class="csv-td-opt">TMRM_mean</td><td class="csv-td-opt">TMRM_std</td>
-                  <td class="csv-td-opt">Bodipy_mean</td><td class="csv-td-opt">Bodipy_std</td>
-                  <td class="csv-td-opt">CellROX_mean</td><td class="csv-td-opt">CellROX_std</td>
-                </tr>
-                <!-- Synthetic inputs illustrating the required columns only. -->
-                <tr class="csv-tr-data">
-                  <td class="csv-td-rownum">3</td>
-                  <td>0</td><td>Sample-A</td><td>1</td><td>FALSE</td>
-                  <td>1000000</td><td></td><td></td><td></td>
-                  <td></td><td></td><td></td><td></td>
-                  <td></td><td></td><td></td><td></td>
-                  <td></td><td class="csv-td-opt"></td><td class="csv-td-opt"></td><td class="csv-td-opt"></td>
-                  <td class="csv-td-opt"></td><td class="csv-td-opt"></td><td class="csv-td-opt"></td><td class="csv-td-opt"></td>
-                  <td class="csv-td-opt"></td>
-                </tr>
-                <tr class="csv-tr-data">
-                  <td class="csv-td-rownum">4</td>
-                  <td>24</td><td>Sample-A</td><td>1</td><td>FALSE</td>
-                  <td>2000000</td><td></td><td></td><td></td>
-                  <td></td><td></td><td></td><td></td>
-                  <td></td><td></td><td></td><td></td>
-                  <td></td><td class="csv-td-opt"></td><td class="csv-td-opt"></td><td class="csv-td-opt"></td>
-                  <td class="csv-td-opt"></td><td class="csv-td-opt"></td><td class="csv-td-opt"></td><td class="csv-td-opt"></td>
-                  <td class="csv-td-opt"></td>
-                </tr>
-                <tr class="csv-tr-more">
-                  <td class="csv-td-rownum">⋮</td>
-                  <td>⋮</td><td>⋮</td><td>⋮</td><td>⋮</td>
-                  <td>⋮</td><td>⋮</td><td>⋮</td><td>⋮</td>
-                  <td>⋮</td><td>⋮</td><td>⋮</td><td>⋮</td>
-                  <td>⋮</td><td>⋮</td><td>⋮</td><td>⋮</td><td>⋮</td>
-                  <td class="csv-td-opt">⋮</td><td class="csv-td-opt">⋮</td>
-                  <td class="csv-td-opt">⋮</td><td class="csv-td-opt">⋮</td>
-                  <td class="csv-td-opt">⋮</td><td class="csv-td-opt">⋮</td>
-                  <td class="csv-td-opt">⋮</td><td class="csv-td-opt">⋮</td>
-                </tr>
-              </tbody>
-            </table>
+          <table class="csv-table">
+            <thead><tr><th>Column</th><th>Content</th><th>Unit</th></tr></thead>
+            <tbody>
+              <tr class="csv-group"><th colspan="3">Required</th></tr>
+              <tr><td><code>t_hr</code></td><td>Time</td><td>h</td></tr>
+              <tr><td><code>Clone</code></td><td>Clone or group</td><td>text</td></tr>
+              <tr><td><code>Rep</code></td><td>Independent culture</td><td>text</td></tr>
+              <tr><td><code>VCD</code></td><td>Viable cell density</td><td>cells/mL</td></tr>
+              <tr class="csv-group"><th colspan="3">Fed-batch</th></tr>
+              <tr><td><code>Vol_mL</code></td><td>Culture volume</td><td>mL</td></tr>
+              <tr><td><code>is_post_feed</code></td><td>Sample taken after feeding</td><td>TRUE/FALSE</td></tr>
+              <tr><td><code>Vol_Removed_mL</code></td><td>Volume withdrawn (optional)</td><td>mL</td></tr>
+              <tr class="csv-group"><th colspan="3">Optional</th></tr>
+              <tr><td><code>DCD</code></td><td>Dead cell density</td><td>cells/mL</td></tr>
+              <tr><td><code>Viab_pct</code></td><td>Viability</td><td>%</td></tr>
+              <tr><td><code>Glc_g_L</code> <code>Lac_g_L</code></td><td>Glucose, lactate</td><td>g/L</td></tr>
+              <tr><td><code>Gln_mM</code> <code>Glu_mM</code></td><td>Glutamine, glutamate</td><td>mM</td></tr>
+              <tr><td><code>rP_mg_L</code></td><td>Product</td><td>mg/L</td></tr>
+              <tr><td><code>OsM</code></td><td>Osmolarity</td><td>mOsm/kg</td></tr>
+              <tr><td><code>pH</code> <code>O2</code> <code>CO2</code></td><td>Process readings</td><td>as recorded</td></tr>
+              <tr><td><code>GFP_mean</code> <code>TMRM_mean</code> <code>Bodipy_mean</code> <code>CellROX_mean</code></td><td>Cytometry; SD in <code>*_std</code></td><td>A.U.</td></tr>
+            </tbody>
+          </table>
           </div>
-
-          <!-- Footnotes -->
-          <div class="csv-footnotes">
-            <span><strong>Row 1:</strong> descriptive labels: any text, ignored by the analyzer.</span>
-            <span><strong>Header:</strong> exact column names (case-sensitive), in row 1 or 2.</span>
-            <span><strong>Example:</strong> synthetic inputs for format illustration; no experimental measurements.</span>
-            <span><strong>Data:</strong> one row per sample. One pre/post pair per clone, replicate and time is allowed.</span>
-          </div>
-
-        </div>
-      </div>
-
-      </section>
-
-      <section class="method-panel" aria-labelledby="method-heading">
-      <div class="section-heading"><span class="section-index">02</span><h2 id="method-heading">Choose a method</h2></div>
-      <p class="md-card-subtitle">Match the analysis to your culture.</p>
-
-      <!-- ④ Culture mode -->
-      <div class="settings-group">
-        <div class="settings-group-title">Culture mode</div>
-        <div class="culture-mode-selector">
-
-          <label class="culture-mode-card selected" for="mode-batch">
-            <input type="radio" id="mode-batch" name="culture-mode" value="batch" checked />
-            <span class="mode-marker" aria-hidden="true"></span>
-            <div class="culture-mode-info">
-              <div class="culture-mode-title">Batch</div>
-              <div class="culture-mode-subtitle">No feed additions</div>
-              <div class="culture-mode-desc">
-                Rates from concentration changes between consecutive samples.
-              </div>
-              <div class="culture-mode-hint">
-                No volume data required
-              </div>
-            </div>
-          </label>
-
-          <label class="culture-mode-card" for="mode-fedbatch">
-            <input type="radio" id="mode-fedbatch" name="culture-mode" value="fedbatch" />
-            <span class="mode-marker" aria-hidden="true"></span>
-            <div class="culture-mode-info">
-              <div class="culture-mode-title">Fed-batch</div>
-              <div class="culture-mode-subtitle">With feed additions</div>
-              <div class="culture-mode-desc">
-                Mass balances from the first feed.
-              </div>
-              <div class="culture-mode-reqs">
-                <div class="culture-mode-req-row">Requires <code>Vol_mL</code> <code>is_post_feed</code></div>
-              </div>
-            </div>
-          </label>
-
-        </div>
-      </div>
-
-      <!-- Fed-batch correction settings -->
-      <div id="fedbatch-settings" class="settings-group d-none">
-        <div class="automatic-feed-note"><span class="note-label">Automatic feed detection</span>
-        <p>From the first <code>is_post_feed = TRUE</code> in each clone and replicate.</p></div>
-        <label for="volume-basis">Vol_mL is recorded</label>
-        <select id="volume-basis" class="form-select form-select-sm">
-          <option value="after">After withdrawing the sample</option>
-          <option value="before">Before withdrawing the sample</option>
-        </select>
-        <p class="small text-muted mt-2">Sampling correction uses <code>Vol_Removed_mL</code>.</p>
-        <p class="small text-muted">Use measured post-feed concentrations after mixing the culture.</p>
-      </div>
-
-      <!-- Phase estimators apply to both culture modes. -->
-      <div id="phase-method-settings" class="settings-group">
-        <div class="settings-group-title">Phase rates</div>
-        <p class="settings-group-context">How a phase is condensed from its intervals. Applies to both culture modes.</p>
-        <label for="phase-method" class="visually-hidden">Phase rate estimator</label>
-        <select id="phase-method" class="form-select form-select-sm">
-          <option value="integral" selected>Integral balance &mdash; recommended</option>
-          <option value="duration_weighted">Duration-weighted mean &mdash; legacy</option>
-        </select>
-        <p id="phase-method-hint" class="method-hint"></p>
-        <details class="method-explanation"><summary>Why this choice matters</summary>
-          <p class="settings-group-context">Only the integral method closes the balance: the phase rate
-            multiplied by the phase cell exposure returns the substrate the culture actually consumed.
-            The two methods diverge whenever cell exposure per hour changes between intervals, which
-            happens in any growing culture &mdash; batch as well as fed-batch.</p>
-          <p class="settings-group-context">&mu; and the cytometry derivatives are duration-weighted under
-            both methods: they are not balances over a consumed quantity, so they have no integral form.</p>
-          <p class="settings-group-context">The <code>*_estimator</code> columns of the phase summary CSVs record
-            which method produced each parameter.</p>
-          <a href="docs/calculos.md" target="_blank" rel="noopener" class="small">Calculation reference &#8599;</a>
+          <p class="field-note">Names are case-sensitive, in row 1 or 2. One row per sample; leave missing values blank.</p>
         </details>
-        <p class="settings-group-context mt-3">Phase windows are chosen in the results, after the analysis.</p>
-      </div>
+      </section>
 
-      <details id="yield-options" class="settings-group">
-        <summary class="settings-group-title">Yield thresholds<span class="summary-meta">Optional</span></summary>
-        <p class="settings-group-context mt-3">Exclude yields with near-zero consumption. Specific rates are unchanged.</p>
-        <label for="min-delta-glucose" class="small">Glucose (g/L per interval)</label>
-        <input id="min-delta-glucose" type="number" class="form-control form-control-sm"
-               min="0" step="any" value="0.1" required />
-        <label for="min-delta-glutamine" class="small mt-2">Glutamine (mM per interval)</label>
-        <input id="min-delta-glutamine" type="number" class="form-control form-control-sm"
-               min="0" step="any" value="0.05" required />
-        <p class="small text-muted mt-2">Thresholds accumulate over each window. <a href="docs/calculos.md" target="_blank" rel="noopener">Method ↗</a></p>
-      </details>
+      <section class="md-card" aria-labelledby="method-heading">
+        <div class="card-heading"><h2 id="method-heading">Method</h2></div>
 
-      <!-- Optional flow cytometry: collapsed and disabled by default -->
-      <details id="cytometry-options" class="settings-group cytometry-options">
-        <summary class="settings-group-title">Flow cytometry
-          <span id="cytometry-status" class="summary-meta">Off</span>
-        </summary>
-        <label class="d-flex align-items-center gap-2 mt-3 mb-2" for="process-cytometry">
-          <input id="process-cytometry" type="checkbox" class="form-check-input" />
-          Include cytometry
-        </label>
-        <p class="settings-group-context">Select the channels to analyze.</p>
-        <fieldset id="cytometry-channels" class="d-none" disabled>
-        <div class="fluor-grid">
-          <div class="fluor-row">
-            <input class="form-check-input fluor-check" type="checkbox" id="fluor-gfp" checked />
-            <span class="fluor-dot" style="background:#22c55e;"></span>
-            <div class="fluor-text">
-              <label class="fluor-name" for="fluor-gfp">GFP</label>
-              <span class="fluor-desc">Transgene expression</span>
-            </div>
+        <fieldset class="settings-group">
+          <legend class="settings-group-title">Culture mode</legend>
+          <div class="culture-mode-selector">
+            <label class="culture-mode-card selected" for="mode-batch">
+              <input type="radio" id="mode-batch" name="culture-mode" value="batch" checked />
+              <span class="mode-marker" aria-hidden="true"></span>
+              <span><span class="culture-mode-title">Batch</span>
+              <span class="culture-mode-desc">No feeding</span></span>
+            </label>
+            <label class="culture-mode-card" for="mode-fedbatch">
+              <input type="radio" id="mode-fedbatch" name="culture-mode" value="fedbatch" />
+              <span class="mode-marker" aria-hidden="true"></span>
+              <span><span class="culture-mode-title">Fed-batch</span>
+              <span class="culture-mode-desc">Corrects for feed volume</span></span>
+            </label>
           </div>
-          <div class="fluor-row">
-            <input class="form-check-input fluor-check" type="checkbox" id="fluor-tmrm" checked />
-            <span class="fluor-dot" style="background:#f97316;"></span>
-            <div class="fluor-text">
-              <label class="fluor-name" for="fluor-tmrm">TMRM</label>
-              <span class="fluor-desc">Mitochondrial potential</span>
-            </div>
+          <div id="mode-advice" class="callout callout-warning d-none" role="status">
+            <span id="mode-advice-text"></span>
+            <button id="mode-advice-switch" type="button" class="btn-md-text-sm"></button>
           </div>
-          <div class="fluor-row">
-            <input class="form-check-input fluor-check" type="checkbox" id="fluor-bodipy" checked />
-            <span class="fluor-dot" style="background:#eab308;"></span>
-            <div class="fluor-text">
-              <label class="fluor-name" for="fluor-bodipy">BODIPY</label>
-              <span class="fluor-desc">Intracellular lipids</span>
-            </div>
-          </div>
-          <div class="fluor-row">
-            <input class="form-check-input fluor-check" type="checkbox" id="fluor-cellrox" checked />
-            <span class="fluor-dot" style="background:#ef4444;"></span>
-            <div class="fluor-text">
-              <label class="fluor-name" for="fluor-cellrox">CellROX</label>
-              <span class="fluor-desc">Oxidative stress</span>
-            </div>
-          </div>
-        </div>
         </fieldset>
-      </details>
 
+        <div id="fedbatch-settings" class="settings-group d-none">
+          <label class="settings-group-title" for="volume-basis">When was <code>Vol_mL</code> recorded?</label>
+          <select id="volume-basis" class="form-select">
+            <option value="after">After withdrawing the sample</option>
+            <option value="before">Before withdrawing the sample</option>
+          </select>
+        </div>
+
+        <div id="cytometry-options" class="settings-group">
+          <label class="switch-row" for="process-cytometry">
+            <span><span class="settings-group-title">Flow cytometry</span>
+            <span id="cytometry-status" class="field-note"></span></span>
+            <input id="process-cytometry" type="checkbox" class="form-check-input" role="switch" />
+          </label>
+          <fieldset id="cytometry-channels" class="d-none" disabled>
+            <legend class="visually-hidden">Channels</legend>
+            <label class="fluor-row"><input class="form-check-input fluor-check" type="checkbox" id="fluor-gfp" checked />GFP <span>Expression</span></label>
+            <label class="fluor-row"><input class="form-check-input fluor-check" type="checkbox" id="fluor-tmrm" checked />TMRM <span>Mitochondria</span></label>
+            <label class="fluor-row"><input class="form-check-input fluor-check" type="checkbox" id="fluor-bodipy" checked />BODIPY <span>Lipids</span></label>
+            <label class="fluor-row"><input class="form-check-input fluor-check" type="checkbox" id="fluor-cellrox" checked />CellROX <span>Oxidative stress</span></label>
+          </fieldset>
+        </div>
+
+        <details id="advanced-options" class="settings-group">
+          <summary class="settings-group-title">Advanced</summary>
+          <div class="advanced-fields">
+            <div id="phase-method-settings">
+              <label for="phase-method">Phase rates</label>
+              <select id="phase-method" class="form-select">
+                <option value="integral" selected>Integral balance (recommended)</option>
+                <option value="duration_weighted">Duration-weighted mean (legacy)</option>
+              </select>
+              <p id="phase-method-hint" class="field-note"></p>
+            </div>
+            <div id="yield-options">
+              <span class="advanced-label">Minimum consumption to report a yield, per interval</span>
+              <div class="field-pair">
+                <label for="min-delta-glucose">Glucose (g/L)
+                  <input id="min-delta-glucose" type="number" class="form-control" min="0" step="any" value="0.1" required /></label>
+                <label for="min-delta-glutamine">Glutamine (mM)
+                  <input id="min-delta-glutamine" type="number" class="form-control" min="0" step="any" value="0.05" required /></label>
+              </div>
+            </div>
+          </div>
+        </details>
       </section>
       </div>
 
-      <!-- ⑥ Analyze button -->
       <div class="analyze-row">
-        <button id="analyze-btn" class="btn-analyze" disabled>
-          Analyze data <span aria-hidden="true">↗</span>
-        </button>
-        <p id="analyze-hint" class="analyze-hint">Upload a CSV to continue.</p>
+        <!-- The engine loads in the background while the form is filled in. -->
+        <div id="init-section" class="engine-status" role="status">
+          <p id="init-msg">Loading analysis engine…</p>
+          <div class="md-progress-track">
+            <div id="init-bar" class="md-progress-bar" style="width:0%"
+                 role="progressbar" aria-label="Engine loading" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+          </div>
+          <button id="btn-retry-init" type="button" class="btn-md-outlined d-none">Retry</button>
+        </div>
+        <p id="analyze-hint" class="analyze-hint">Add a CSV to start</p>
+        <button id="analyze-btn" class="btn-analyze" disabled>Analyze</button>
       </div>
-
     </div>
 
     <!-- ── Processing ─────────────────────────────────────────────────────────── -->
-    <div id="process-section" class="md-card text-center d-none" style="padding: 56px 24px 48px;">
-      <div class="md-spinner"></div>
-      <p class="process-label">Analyzing data</p>
-      <p id="process-msg" style="font-size:15px;font-weight:500;color:var(--md-text);margin-bottom:20px;">
-        Processing…
-      </p>
-      <div class="md-progress-track mx-auto" style="max-width:440px;">
+    <div id="process-section" class="md-card d-none" role="status">
+      <div class="md-spinner" aria-hidden="true"></div>
+      <p id="process-msg">Processing…</p>
+      <div class="md-progress-track">
         <div id="process-bar" class="md-progress-bar" style="width:0%"
-             role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
-        </div>
+             role="progressbar" aria-label="Analysis" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
       </div>
     </div>
 
     <!-- ── Results ────────────────────────────────────────────────────────────── -->
     <div id="results-section" class="d-none">
 
-      <div class="results-heading"><div class="section-heading"><span class="section-index">03</span><h2>Explore results</h2></div><p id="results-file" class="results-file"></p></div>
-
-      <!-- Action bar: Download + PDF + Analyze another -->
       <div class="md-action-bar">
-        <label class="analysis-control" for="analysis-control">Control<select id="analysis-control" class="form-select form-select-sm"></select></label>
-        <button id="btn-download" class="btn-md-fab" onclick="downloadZip()">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-            <polyline points="7 10 12 15 17 10"/>
-            <line x1="12" y1="15" x2="12" y2="3"/>
-          </svg>
-          Download ZIP
-        </button>
-        <button id="btn-pdf" class="btn-md-tonal" onclick="openPdfModal()">
-          <span class="material-icons" style="font-size:20px;">picture_as_pdf</span>
-          PDF Report
-        </button>
-        <button class="btn-md-outlined" onclick="analyzeAnother()">
-          New analysis
-        </button>
-        <span class="md-action-hint">CSV + figures</span>
+        <div class="results-identity">
+          <h2 id="results-file"></h2>
+          <p id="results-meta"></p>
+        </div>
+        <label class="analysis-control" for="analysis-control">Control<select id="analysis-control" class="form-select"></select></label>
+        <button id="btn-figure-options" type="button" class="btn-md-outlined" aria-expanded="false" aria-controls="clone-colors-section">
+          <svg class="icon" aria-hidden="true"><use href="#i-palette"/></svg>Figure options</button>
+        <button id="btn-pdf" type="button" class="btn-md-outlined" onclick="openPdfModal()">
+          <svg class="icon" aria-hidden="true"><use href="#i-pdf"/></svg>PDF report</button>
+        <button id="btn-download" type="button" class="btn-md-primary" onclick="downloadZip()" title="Data tables and all figures">
+          <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download ZIP</button>
+        <button type="button" class="btn-md-text-sm" onclick="analyzeAnother()">
+          <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>New analysis</button>
       </div>
 
-      <details id="data-quality" class="md-card d-none">
-        <summary>Calculation notes <span id="data-quality-count" class="summary-meta"></span></summary>
-        <ul id="data-quality-notes" class="mb-0"></ul>
-      </details>
-
-      <!-- Batch + post-feed warning -->
-      <div id="batch-postfeed-warning" class="d-none md-card" role="alert"
-           style="border-left:4px solid #f59e0b;background:#fffbeb;padding:16px 20px;">
-        <div style="display:flex;align-items:flex-start;gap:12px;">
-          <span class="material-icons" style="color:#f59e0b;margin-top:1px;flex-shrink:0;">warning</span>
+      <section id="clone-colors-section" class="md-card d-none" aria-label="Figure options">
+        <div class="option-fields">
+          <label for="palette-select">Palette
+            <select id="palette-select" class="form-select"></select></label>
           <div>
-            <div id="batch-postfeed-warning-title" style="font-weight:600;color:#92400e;margin-bottom:4px;">
-              Datos post-alimentación detectados en modo Batch
-            </div>
-            <p id="batch-postfeed-warning-text" style="font-size:13.5px;color:#78350f;margin:0 0 6px;"></p>
-            <p id="batch-postfeed-warning-note" style="font-size:12.5px;color:#a16207;margin:0;">
-              Para corregir el efecto de dilución del alimento considera usar el modo
-              <strong>Fed-batch</strong>, que aplica balance de masas a partir del primer
-              evento de alimentación.
-            </p>
+            <span class="option-label">Clone colors</span>
+            <div id="clone-color-pickers"></div>
           </div>
+          <button id="btn-apply-colors" type="button" class="btn-md-outlined" onclick="applyCloneColors()" disabled>Apply colors</button>
+          <label for="ivcd-basis">Cell integral
+            <select id="ivcd-basis" class="form-select">
+              <option value="biological">Biological intervals</option><option value="measured">Measured samples</option>
+            </select></label>
         </div>
+      </section>
+
+      <div id="batch-postfeed-warning" class="callout callout-warning d-none" role="alert">
+        <svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg>
+        <div><strong id="batch-postfeed-warning-title"></strong>
+          <p id="batch-postfeed-warning-text"></p></div>
+        <button id="batch-postfeed-warning-action" type="button" class="btn-md-text-sm">Edit setup</button>
       </div>
 
-      <!-- Clone color pickers -->
-      <details id="clone-colors-section" class="md-card d-none">
-        <summary>Figure options<span class="summary-meta">Colors &amp; cell integral</span></summary>
-        <div class="d-flex align-items-center gap-3 mb-3">
-          <h2 class="md-card-title mb-0">Clone colors</h2>
-          <button id="btn-apply-colors" class="btn-md-outlined"
-                  style="padding:6px 16px;font-size:13px;"
-                  onclick="applyCloneColors()">
-            Apply to all charts
-          </button>
-        </div>
-        <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-          <label for="palette-select" class="small">Clone palette</label>
-          <select id="palette-select" class="form-select form-select-sm" style="max-width:280px;"></select>
-          <div id="palette-swatches" class="palette-swatches" aria-label="Palette preview"></div>
-        </div>
-        <label for="ivcd-basis" class="small">Cell integral</label>
-        <select id="ivcd-basis" class="form-select form-select-sm mb-3" style="max-width:280px;">
-          <option value="biological">Biological intervals</option><option value="measured">Measured samples</option>
-        </select>
-        <p id="palette-note" class="small text-muted"></p>
-        <div id="clone-color-pickers" class="d-flex flex-wrap gap-4"></div>
-        <p class="small text-muted mt-2 mb-0">Adjust individual clone colors or choose a <a href="https://csdaw.github.io/ggprism/reference/prism_colour_pal.html" target="_blank" rel="noopener">Prism palette</a>.</p>
+      <details id="data-quality" class="d-none">
+        <summary>Calculation notes <span id="data-quality-count" class="count-badge"></span></summary>
+        <ul id="data-quality-notes"></ul>
       </details>
 
-      <!-- Plots -->
-      <div class="md-card figure-workspace">
-        <div class="d-flex align-items-center justify-content-between mb-3">
-          <h2 class="md-card-title mb-0">Figures</h2>
-          <button id="btn-toggle-postfeed" class="btn-md-outlined d-none"
-                  style="padding:5px 14px;font-size:13px;gap:5px;"
-                  onclick="togglePostFeed()">
-            <span class="material-icons" style="font-size:16px;vertical-align:middle;">visibility_off</span>
-            Hide post-feed
-          </button>
+      <div class="figure-workspace">
+        <div class="view-nav">
+        <ul id="plot-tabs" class="nav" role="tablist" aria-label="Figure views">
+          <li class="nav-group" role="presentation">Time course</li>
+          <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-lines-pane" type="button" role="tab" id="nav-tab-lines-pane" aria-controls="tab-lines-pane" aria-selected="true"><svg class="icon" aria-hidden="true"><use href="#i-lines"/></svg>Mean ± SD</button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-scatter-pane" type="button" role="tab" id="nav-tab-scatter-pane" aria-controls="tab-scatter-pane" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-scatter"/></svg>Replicates</button></li>
+          <li class="nav-group" role="presentation">Phases</li>
+          <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-bars-pane" type="button" role="tab" id="nav-tab-bars-pane" aria-controls="tab-bars-pane" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-bars"/></svg>Exponential</button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-stationary-pane" type="button" role="tab" id="nav-tab-stationary-pane" aria-controls="tab-stationary-pane" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-bars"/></svg>Stationary</button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-heatmap-pane" type="button" role="tab" id="nav-tab-heatmap-pane" aria-controls="tab-heatmap-pane" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg>Heatmap</button></li>
+          <li class="nav-group" role="presentation">Relationships</li>
+          <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-corr-pane" type="button" role="tab" id="nav-tab-corr-pane" aria-controls="tab-corr-pane" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-scatter"/></svg>Correlations</button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-custom-corr-pane" type="button" role="tab" id="nav-tab-custom-corr-pane" aria-controls="tab-custom-corr-pane" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Custom plot</button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-multiaxis-pane" type="button" role="tab" id="nav-tab-multiaxis-pane" aria-controls="tab-multiaxis-pane" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-axes"/></svg>Multi-axis</button></li>
+        </ul>
+        <button id="btn-toggle-postfeed" type="button" class="btn-md-text-sm d-none" onclick="togglePostFeed()">Hide post-feed</button>
         </div>
 
-        <!-- Tab nav (MD3 Primary Tabs) -->
-        <ul id="plot-tabs" class="nav nav-tabs" role="tablist">
-          <li class="nav-item">
-            <button class="nav-link active" data-bs-toggle="tab"
-                    data-bs-target="#tab-scatter-pane" type="button" role="tab" id="nav-tab-scatter-pane" aria-controls="tab-scatter-pane" aria-selected="true">
-              <span class="material-icons tab-icon">scatter_plot</span>Scatter
-            </button>
-          </li>
-          <li class="nav-item">
-            <button class="nav-link" data-bs-toggle="tab"
-                    data-bs-target="#tab-lines-pane" type="button" role="tab" id="nav-tab-lines-pane" aria-controls="tab-lines-pane" aria-selected="false">
-              <span class="material-icons tab-icon">show_chart</span>Mean ± SD
-            </button>
-          </li>
-          <li class="nav-item">
-            <button class="nav-link" data-bs-toggle="tab"
-                    data-bs-target="#tab-bars-pane" type="button" role="tab" id="nav-tab-bars-pane" aria-controls="tab-bars-pane" aria-selected="false">
-              <span class="material-icons tab-icon">bar_chart</span>Exponential
-            </button>
-          </li>
-          <li class="nav-item">
-            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-stationary-pane" type="button" role="tab" id="nav-tab-stationary-pane" aria-controls="tab-stationary-pane" aria-selected="false">
-              <span class="material-icons tab-icon">bar_chart</span>Stationary
-            </button>
-          </li>
-          <li class="nav-item">
-            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-heatmap-pane" type="button" role="tab" id="nav-tab-heatmap-pane" aria-controls="tab-heatmap-pane" aria-selected="false">
-              <span class="material-icons tab-icon">grid_on</span>Heatmap
-            </button>
-          </li>
-          <li class="nav-item">
-            <button class="nav-link" data-bs-toggle="tab"
-                    data-bs-target="#tab-corr-pane" type="button" role="tab" id="nav-tab-corr-pane" aria-controls="tab-corr-pane" aria-selected="false">
-              <span class="material-icons tab-icon">hub</span>Correlations
-            </button>
-          </li>
-          <li class="nav-item">
-            <button class="nav-link" data-bs-toggle="tab"
-                    data-bs-target="#tab-custom-corr-pane" type="button" role="tab" id="nav-tab-custom-corr-pane" aria-controls="tab-custom-corr-pane" aria-selected="false">
-              <span class="material-icons tab-icon">tune</span>Custom plot
-            </button>
-          </li>
-          <li class="nav-item">
-            <button class="nav-link" data-bs-toggle="tab"
-                    data-bs-target="#tab-multiaxis-pane" type="button" role="tab" id="nav-tab-multiaxis-pane" aria-controls="tab-multiaxis-pane" aria-selected="false">
-              <span class="material-icons tab-icon">stacked_line_chart</span>Multi-axis
-            </button>
-          </li>
-        </ul>
-
-        <!-- Tab panes -->
         <div class="tab-content">
-          <div id="tab-scatter-pane" class="tab-pane fade show active" role="tabpanel" aria-labelledby="nav-tab-scatter-pane" tabindex="0">
-            <div id="tab-scatter" class="row"></div>
-          </div>
-          <div id="tab-lines-pane" class="tab-pane fade" role="tabpanel" aria-labelledby="nav-tab-lines-pane" tabindex="0">
+          <div id="tab-lines-pane" class="tab-pane fade show active" role="tabpanel" aria-labelledby="nav-tab-lines-pane" tabindex="0">
             <div id="tab-lines" class="row"></div>
+          </div>
+          <div id="tab-scatter-pane" class="tab-pane fade" role="tabpanel" aria-labelledby="nav-tab-scatter-pane" tabindex="0">
+            <div id="tab-scatter" class="row"></div>
           </div>
           <div id="tab-bars-pane" class="tab-pane fade" role="tabpanel" aria-labelledby="nav-tab-bars-pane" tabindex="0">
             <div id="window-controls-exp" class="window-controls"></div>
@@ -607,645 +347,149 @@
             <div id="tab-correlations" class="row"></div>
           </div>
           <div id="tab-custom-corr-pane" class="tab-pane fade" role="tabpanel" aria-labelledby="nav-tab-custom-corr-pane" tabindex="0">
-            <div id="custom-corr-section" class="pt-3">
-              <h2 class="md-section-title">Custom plot</h2>
-              <p class="md-section-subtitle">
-                Choose X and Y, then generate your plot.
-              </p>
-              <div class="d-flex flex-wrap gap-3 align-items-end mb-4">
-                <div>
-                  <label style="display:block;font-size:12px;font-weight:500;color:var(--md-text-secondary);margin-bottom:4px;">
-                    X axis
-                  </label>
-                  <select id="custom-x" class="form-select form-select-sm" style="min-width:220px;"></select>
-                </div>
-                <div>
-                  <label style="display:block;font-size:12px;font-weight:500;color:var(--md-text-secondary);margin-bottom:4px;">
-                    Y axis
-                  </label>
-                  <select id="custom-y" class="form-select form-select-sm" style="min-width:220px;"></select>
-                </div>
-                <button id="btn-custom-corr"
-                        class="btn-md-outlined"
-                        style="align-self:flex-end;"
-                        onclick="generateCustomCorr()">
-                  Generate plot
-                </button>
+            <div id="custom-corr-section" class="window-controls">
+              <div class="window-fields">
+                <label>X axis<select id="custom-x" class="form-select"></select></label>
+                <label>Y axis<select id="custom-y" class="form-select"></select></label>
+                <button id="btn-custom-corr" type="button" class="btn-md-primary" onclick="generateCustomCorr()">Add plot</button>
               </div>
-              <div id="custom-corr-gallery" class="row"></div>
             </div>
+            <div id="custom-corr-gallery" class="row plot-gallery" data-empty="Choose two variables and add a plot."></div>
           </div>
           <div id="tab-multiaxis-pane" class="tab-pane fade" role="tabpanel" aria-labelledby="nav-tab-multiaxis-pane" tabindex="0">
-            <div id="multi-axis-section" class="pt-3">
-              <h2 class="md-section-title">Multi-axis trends</h2>
-              <p class="md-section-subtitle">
-                Compare up to three variables over time.
-              </p>
-
-              <div class="d-flex flex-wrap gap-3 align-items-end mb-3">
-                <div>
-                  <label style="display:block;font-size:12px;font-weight:500;color:var(--md-text-secondary);margin-bottom:4px;">
-                    Clone
-                  </label>
-                  <select id="multi-clone" class="form-select form-select-sm" style="min-width:180px;"></select>
-                </div>
-                <div>
-                  <label style="display:block;font-size:12px;font-weight:500;color:var(--md-text-secondary);margin-bottom:4px;">
-                    Variable 1
-                  </label>
-                  <select id="multi-y1" class="form-select form-select-sm" style="min-width:220px;"></select>
-                </div>
-                <div>
-                  <label style="display:block;font-size:12px;font-weight:500;color:var(--md-text-secondary);margin-bottom:4px;">
-                    Variable 2
-                  </label>
-                  <select id="multi-y2" class="form-select form-select-sm" style="min-width:220px;"></select>
-                </div>
-                <div>
-                  <label style="display:block;font-size:12px;font-weight:500;color:var(--md-text-secondary);margin-bottom:4px;">
-                    Variable 3
-                  </label>
-                  <select id="multi-y3" class="form-select form-select-sm" style="min-width:220px;"></select>
-                </div>
+            <div id="multi-axis-section" class="window-controls">
+              <div class="window-fields">
+                <label>Clone<select id="multi-clone" class="form-select"></select></label>
+                <label>Variable 1<select id="multi-y1" class="form-select"></select></label>
+                <label>Variable 2<select id="multi-y2" class="form-select"></select></label>
+                <label>Variable 3 (optional)<select id="multi-y3" class="form-select"></select></label>
+                <button id="btn-multi-axis" type="button" class="btn-md-primary" onclick="generateMultiAxisPlot()">Add plot</button>
               </div>
-
-              <div class="row g-3 mb-4">
-                <div class="col-12 col-lg-4">
-                  <div class="axis-range-card">
-                    <div id="multi-y1-label" class="axis-label">Axis 1 range</div>
-                    <div class="d-flex gap-2">
-                      <input id="multi-y1-min" type="number" step="any" class="form-control form-control-sm" placeholder="Min" />
-                      <input id="multi-y1-max" type="number" step="any" class="form-control form-control-sm" placeholder="Max" />
-                    </div>
-                  </div>
+              <details class="axis-limits">
+                <summary>Axis limits</summary>
+                <div class="window-fields">
+                  <fieldset><legend id="multi-y1-label">Axis 1</legend>
+                    <input id="multi-y1-min" type="number" step="any" class="form-control" placeholder="Min" aria-label="Variable 1 minimum" />
+                    <input id="multi-y1-max" type="number" step="any" class="form-control" placeholder="Max" aria-label="Variable 1 maximum" /></fieldset>
+                  <fieldset><legend id="multi-y2-label">Axis 2</legend>
+                    <input id="multi-y2-min" type="number" step="any" class="form-control" placeholder="Min" aria-label="Variable 2 minimum" />
+                    <input id="multi-y2-max" type="number" step="any" class="form-control" placeholder="Max" aria-label="Variable 2 maximum" /></fieldset>
+                  <fieldset><legend id="multi-y3-label">Axis 3</legend>
+                    <input id="multi-y3-min" type="number" step="any" class="form-control" placeholder="Min" aria-label="Variable 3 minimum" />
+                    <input id="multi-y3-max" type="number" step="any" class="form-control" placeholder="Max" aria-label="Variable 3 maximum" /></fieldset>
                 </div>
-                <div class="col-12 col-lg-4">
-                  <div class="axis-range-card">
-                    <div id="multi-y2-label" class="axis-label">Axis 2 range</div>
-                    <div class="d-flex gap-2">
-                      <input id="multi-y2-min" type="number" step="any" class="form-control form-control-sm" placeholder="Min" />
-                      <input id="multi-y2-max" type="number" step="any" class="form-control form-control-sm" placeholder="Max" />
-                    </div>
-                  </div>
-                </div>
-                <div class="col-12 col-lg-4">
-                  <div class="axis-range-card">
-                    <div id="multi-y3-label" class="axis-label">Axis 3 range</div>
-                    <div class="d-flex gap-2">
-                      <input id="multi-y3-min" type="number" step="any" class="form-control form-control-sm" placeholder="Min" />
-                      <input id="multi-y3-max" type="number" step="any" class="form-control form-control-sm" placeholder="Max" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="d-flex flex-wrap gap-3 align-items-end mb-4">
-                <button id="btn-multi-axis"
-                        class="btn-md-outlined"
-                        onclick="generateMultiAxisPlot()">
-                  Generate plot
-                </button>
-                <span class="small text-muted">
-                  Third variable and axis limits are optional.
-                </span>
-              </div>
-
-              <div id="multi-axis-gallery" class="row"></div>
+              </details>
             </div>
+            <div id="multi-axis-gallery" class="row plot-gallery" data-empty="Choose two or three variables and add a plot."></div>
           </div>
         </div>
       </div>
-
-      <!-- PDF Report Modal -->
-      <div id="pdf-modal" class="md-modal-overlay" hidden>
-        <div class="md-modal">
-          <div class="md-modal-header">
-            <span class="material-icons" style="color:var(--md-primary)">picture_as_pdf</span>
-            <h2 class="md-modal-title">PDF Report</h2>
-            <button class="md-modal-close" onclick="closePdfModal()" aria-label="Close">
-              <span class="material-icons">close</span>
-            </button>
-          </div>
-          <div class="md-modal-body">
-            <p class="md-modal-hint">Select the charts to include in the report.</p>
-            <div class="md-modal-select-row">
-              <button class="btn-md-text-sm" onclick="pdfSelectAll()">Select all</button>
-              <button class="btn-md-text-sm" onclick="pdfSelectNone()">None</button>
-            </div>
-            <div id="pdf-chart-list"></div>
-          </div>
-          <div class="md-modal-footer">
-            <button class="btn-md-text-sm" onclick="closePdfModal()">Cancel</button>
-            <button id="btn-generate-compact" class="btn-md-outlined" onclick="generateCompactPdf()"
-                    title="Letter portrait · 8 charts per page · ideal for lab notebooks">
-              <span class="material-icons" style="font-size:18px;">auto_stories</span>
-              Compact PDF
-            </button>
-            <button id="btn-generate-pdf" class="btn-md-tonal" onclick="generatePdf()"
-                    title="A4 landscape · one chart per page · high resolution">
-              <span class="material-icons" style="font-size:18px;">picture_as_pdf</span>
-              Full PDF
-            </button>
-          </div>
-        </div>
-      </div>
-
     </div><!-- /results -->
 
   </main>
 
+  <dialog id="pdf-modal" class="md-modal" aria-labelledby="pdf-modal-title">
+    <div class="md-modal-header">
+      <h2 id="pdf-modal-title">PDF report</h2>
+      <button type="button" class="icon-btn" onclick="closePdfModal()" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="md-modal-select-row">
+      <span id="pdf-count" role="status"></span>
+      <button type="button" class="btn-md-text-sm" onclick="pdfSelectAll()">Select all</button>
+      <button type="button" class="btn-md-text-sm" onclick="pdfSelectNone()">Clear</button>
+    </div>
+    <div id="pdf-chart-list" class="md-modal-body"></div>
+    <div class="md-modal-footer">
+      <button id="btn-generate-compact" type="button" class="btn-md-outlined" onclick="generateCompactPdf()">Compact · 8 per page</button>
+      <button id="btn-generate-pdf" type="button" class="btn-md-primary" onclick="generatePdf()">Full · 1 per page</button>
+    </div>
+  </dialog>
+
+  <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+
   <!-- ── Footer ─────────────────────────────────────────────────────────────── -->
   <footer class="hc-footer">
-    <div class="hc-footer-inner">
-
-      <div class="hc-footer-identity">
-        <div class="hc-footer-mark">
-          <span class="hc-footer-mark-icon" aria-hidden="true">
-            <img src="assets/brand/clonalyzer-mark.svg" alt="" width="34" height="34" loading="lazy" />
-          </span>
-          <span class="hc-footer-wordmark">Clonalyzer<span class="hc-footer-wordmark-v">2</span></span>
-        </div>
-        <p class="hc-footer-pitch">
-          Kinetics for CHO batch and fed-batch culture: specific rates, metabolic
-          yields, cell integrals and clone comparison, computed from one CSV.
-        </p>
-        <p class="hc-footer-privacy">
-          <span class="local-indicator" aria-hidden="true"></span>
-          Runs entirely in your browser. No upload, no account, no tracking.
-        </p>
+    <p class="hc-footer-author">
+      <strong>Emiliano Balderas Ramírez</strong> · Instituto de Biotecnología, UNAM ·
+      <a href="https://github.com/ebalderasr" target="_blank" rel="noopener noreferrer">GitHub</a> ·
+      <a href="https://www.linkedin.com/in/emilianobalderas/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+    </p>
+    <nav class="hc-footer-nav" aria-label="Project links">
+      <a href="docs/calculos.md" target="_blank" rel="noopener">Calculations</a>
+      <a href="docs/comparaciones.md" target="_blank" rel="noopener">Comparisons</a>
+      <a href="https://github.com/ebalderasr/Clonalyzer-2" target="_blank" rel="noopener noreferrer">Source code</a>
+      <a href="https://github.com/ebalderasr/Clonalyzer-2/issues" target="_blank" rel="noopener noreferrer">Report an issue</a>
+      <a href="https://github.com/ebalderasr/Clonalyzer-2/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>
+    </nav>
+    <details class="hc-cite">
+      <summary>Cite</summary>
+      <div class="hc-cite-panel">
+        <p id="cite-text">Balderas Ramírez, E. <em>Clonalyzer 2: browser-based kinetics analysis for CHO cell culture</em> [Computer software]. https://github.com/ebalderasr/Clonalyzer-2</p>
+        <button type="button" class="btn-md-outlined" onclick="copyCitation(this)">Copy</button>
+        <a class="btn-md-text-sm" href="CITATION.cff" download>CITATION.cff</a>
       </div>
-
-      <nav class="hc-footer-nav" aria-label="Documentation and project links">
-        <div class="hc-footer-col">
-          <h2 class="hc-footer-col-title">Methods</h2>
-          <ul>
-            <li><button type="button" class="hc-footer-link-btn" data-bs-toggle="modal" data-bs-target="#methodsModal">How it calculates</button></li>
-            <li><a href="docs/calculos.md" target="_blank" rel="noopener">Calculation reference</a></li>
-            <li><a href="docs/comparaciones.md" target="_blank" rel="noopener">Comparing clones</a></li>
-            <li><a href="docs/software-checks.md" target="_blank" rel="noopener">Software checks</a></li>
-          </ul>
-        </div>
-        <div class="hc-footer-col">
-          <h2 class="hc-footer-col-title">Project</h2>
-          <ul>
-            <li><a href="https://github.com/ebalderasr/Clonalyzer-2" target="_blank" rel="noopener noreferrer">Source code</a></li>
-            <li><a href="https://github.com/ebalderasr/Clonalyzer-2/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Changelog</a></li>
-            <li><a href="https://github.com/ebalderasr/Clonalyzer-2/issues" target="_blank" rel="noopener noreferrer">Report an issue</a></li>
-            <li><a href="https://github.com/ebalderasr/Clonalyzer-2/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a></li>
-          </ul>
-        </div>
-      </nav>
-
-      <div class="hc-footer-author-card">
-        <p class="hc-footer-col-title">Built by</p>
-        <p class="hc-footer-person">Emiliano Balderas Ramírez</p>
-        <p class="hc-footer-role">Bioengineer · PhD candidate in Biochemical Sciences</p>
-        <p class="hc-footer-affil">Instituto de Biotecnología, UNAM</p>
-        <div class="hc-footer-social">
-          <a href="https://github.com/ebalderasr" target="_blank" rel="noopener noreferrer"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/></svg> GitHub</a>
-          <a href="https://www.linkedin.com/in/emilianobalderas/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
-        </div>
-      </div>
-
-    </div>
-
-    <div class="hc-footer-base">
-      <details class="hc-cite">
-        <summary class="hc-cite-btn">How to cite</summary>
-        <div class="hc-cite-panel">
-          <p class="hc-cite-text" id="cite-text">Balderas Ramírez, E. <em>Clonalyzer 2: browser-based kinetics analysis for CHO cell culture</em> [Computer software]. https://github.com/ebalderasr/Clonalyzer-2</p>
-          <a class="hc-footer-link-btn" href="CITATION.cff" download>Download citation metadata</a>
-          <button type="button" class="hc-cite-copy" onclick="copyCitation(this)">Copy citation</button>
-        </div>
-      </details>
-      <p class="hc-footer-copy">© Emiliano Balderas Ramírez · MIT License</p>
-    </div>
+    </details>
   </footer>
 
-  <!-- ── Methods modal ───────────────────────────────────────────────────────── -->
-  <div class="modal fade" id="methodsModal" tabindex="-1"
-       aria-labelledby="methodsModalLabel" aria-hidden="true">
+  <!-- ── Methods ────────────────────────────────────────────────────────────── -->
+  <div class="modal fade" id="methodsModal" tabindex="-1" aria-labelledby="methodsModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
       <div class="modal-content">
-
         <div class="modal-header">
-          <h4 class="modal-title" id="methodsModalLabel">Methods</h4>
-          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          <h2 class="modal-title" id="methodsModalLabel">Methods</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
+        <div class="modal-body">
 
-        <div class="modal-body px-4 py-3">
-
-          <!-- 1. Overview -->
-          <h5>1. Overview</h5>
-          <p>
-            Clonalyzer processes time-series measurements from mammalian cell culture
-            experiments and computes specific kinetic rates using trapezoid integration.
-            Two culture modes are available, selected before the analysis runs:
-          </p>
+          <h3>Rates between samples</h3>
+          <p>Each rate is the change in a quantity divided by the cell exposure over the same interval.</p>
+          <div class="table-responsive"><table class="table table-sm">
+            <thead><tr><th>Mode</th><th>Intervals</th><th>Rate</th><th>Cell exposure</th></tr></thead>
+            <tbody>
+              <tr><td>Batch</td><td>All</td><td>$q = \Delta C / \Delta IVCD$</td><td>$\Delta IVCD = \frac{VCD_1 + VCD_2}{2}\,\Delta t$</td></tr>
+              <tr><td rowspan="2">Fed-batch</td><td>Before the first feed</td><td>$q = \Delta C / \Delta IVCD$</td><td>As in Batch</td></tr>
+              <tr><td>From the first feed</td><td>$q = \Delta (C V) / \Delta ITVC$</td><td>$\Delta ITVC = \frac{VCD_1 V_1 + VCD_2 V_2}{2}\,\Delta t$</td></tr>
+            </tbody>
+          </table></div>
+          <div class="eq-block">$$\mu = \frac{\ln(VCD_2 / VCD_1)}{\Delta t}$$</div>
           <ul>
-            <li>
-              <span class="tag-batch">Batch</span>
-             : concentration-based throughout. Rates normalized by
-              IVCD (Integral Viable Cell Density). Default mode. Does not require
-              <code>Vol_mL</code>.
-            </li>
-            <li>
-              <span class="tag-fedbatch">Fed-batch</span>
-             : hybrid approach. Concentration-based during the initial batch phase
-              (before the first feed event), then mass-balance from the first feed event
-              onwards, using <code>Vol_mL</code> and <code>is_post_feed</code>.
-              Rates in the fed-batch phase are normalized by
-              ITVC (Integral Total Viable Cells).
-            </li>
+            <li>Glucose, glutamine and carbon rates are positive when consumed; lactate, glutamate and product when produced.</li>
+            <li>The pre-feed → post-feed step is excluded: it reflects the added medium, not the cells.</li>
+            <li>The first feed is detected in each culture from <code>is_post_feed = TRUE</code>. Measure post-feed concentrations after mixing.</li>
+            <li><code>Vol_Removed_mL</code> corrects for sampled volume.</li>
           </ul>
 
-          <!-- 2. Data cleaning -->
-          <h5>2. Data cleaning</h5>
-
-          <h6>2.1 Loading and type coercion</h6>
-          <p>
-            Headers are detected in row 1 or 2, with comma, semicolon or tab delimiters.
-            Only t_hr, Clone, Rep and VCD are mandatory. Missing measurements stay
-            missing. Invalid numbers, infinite values and ambiguous duplicate samples
-            produce a validation error. European decimal commas are accepted.
-            Clone and replicate identifiers are preserved as text.
-          </p>
-
-          <h6>2.2 Boolean parsing of <code>is_post_feed</code></h6>
-          <p>
-            The column accepts <code>TRUE</code> / <code>FALSE</code> (case-insensitive)
-            or <code>1</code> / <code>0</code>, yes/no or sí/no. Blank or absent markers
-            mean false. Other values are rejected.
-          </p>
-
-          <h6>2.3 Missing measurements</h6>
-          <p>
-            No fluorescence or metabolite values are forward-filled. Interval rates
-            require both endpoints to be measured. Missing glutamate after a feed
-            is not inferred without feed composition. Carbon metrics require all
-            components measured somewhere in the dataset to be available in the
-            interval. After an unknown interval, cumulative carbon remains unknown.
-          </p>
-
-          <h6>2.4 Sorting</h6>
-          <p>
-            The DataFrame is sorted by <strong>Clone → Rep → t_hr → is_post_feed (pre before post)</strong> to guarantee
-            that consecutive rows within a group are chronologically ordered before any
-            interval calculation is performed.
-          </p>
-
-          <!-- 3. Batch vs fed-batch -->
-          <h5>3. Batch vs fed-batch: the <code>is_post_feed</code> logic</h5>
-
-          <p>
-            In a <span class="tag-batch">batch</span> culture the volume does not change,
-            so all rows have <code>is_post_feed = FALSE</code> and every consecutive pair
-            of timepoints is used for calculations.
-          </p>
-          <p>
-            In a <span class="tag-fedbatch">fed-batch</span> culture, a bolus of
-            concentrated medium is added at one or more timepoints. The cell counter is
-            typically run <em>before</em> and <em>after</em> each feed at the same
-            nominal time, producing two rows at the same <code>t_hr</code>:
-          </p>
-
-          <div class="table-responsive mb-2">
-            <table class="table table-sm table-bordered align-middle">
-              <thead class="table-light">
-                <tr>
-                  <th>t_hr</th><th>is_post_feed</th><th>VCD</th>
-                  <th>Vol_mL</th><th>Glc_g_L</th><th>Meaning</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>72</td><td><code>FALSE</code></td>
-                  <td>2.1×10⁶</td><td>18.0</td><td>3.2</td>
-                  <td style="font-size:12px;color:var(--md-text-secondary);">Sample taken <em>before</em> adding feed</td>
-                </tr>
-                <tr class="table-info">
-                  <td>72</td><td><code>TRUE</code></td>
-                  <td>1.8×10⁶</td><td>21.0</td><td>5.5</td>
-                  <td style="font-size:12px;color:var(--md-text-secondary);">Sample taken <em>after</em> adding feed: diluted concentrations, larger volume</td>
-                </tr>
-                <tr>
-                  <td>96</td><td><code>FALSE</code></td>
-                  <td>3.5×10⁶</td><td>19.8</td><td>4.1</td>
-                  <td style="font-size:12px;color:var(--md-text-secondary);">Next regular sample</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <p>
-            <strong>Why skip the pre→post interval?</strong> The apparent change in
-            glucose (or any diluted metabolite) between the pre-feed and post-feed rows
-            at <em>t</em> = 72 h is caused entirely by medium addition, not by cellular
-            activity. Including this interval would overestimate consumption or production
-            rates. Clonalyzer therefore <strong>skips any interval where the current row
-            has <code>is_post_feed = TRUE</code> and the previous row has
-            <code>is_post_feed = FALSE</code></strong>.
-          </p>
-          <p>
-            All other transitions, including post-feed → next pre-feed, are used
-            normally. In <span class="tag-fedbatch">Fed-batch</span> mode,
-            the mass-balance approach ($M = C \times V$) accounts for any remaining
-            dilution once the fed-batch phase has started. In
-            <span class="tag-batch">Batch</span> mode, all transitions use
-            concentration-based calculations regardless of volume.
-          </p>
-
-          <!-- 4. Kinetic calculations -->
-          <h5>4. Kinetic calculations</h5>
-
-          <p>
-            All kinetic parameters are computed interval-by-interval between consecutive
-            timepoints within each Clone × Replicate track. Two independent calculation
-            paths exist depending on whether culture volume data are available.
-          </p>
-
-          <h6>4.1 Specific growth rate (μ)</h6>
-          <p>
-            Cell growth follows first-order kinetics during exponential phase. Integrating
-            $dX/dt = \mu X$ between two timepoints gives the analytical solution:
-          </p>
-          <div class="eq-block">
-            $$\mu = \frac{\ln(VCD_2) - \ln(VCD_1)}{t_2 - t_1} \quad [\text{h}^{-1}]$$
-          </div>
-          <p>
-            μ always uses VCD (a concentration), never total cell count. Using total cells
-            would produce spurious negative μ values whenever the culture volume decreases
-            (e.g. sampling), because the cell count drops even though the cells are
-            actively dividing. VCD is independent of volume changes.
-          </p>
-
-          <h6>4.2 Concentration-based calculations: Batch mode and the batch phase of Fed-batch</h6>
-          <p>
-            Used for <strong>all</strong> intervals in <span class="tag-batch">Batch</span>
-            mode, and for intervals <em>before the first feed event</em> in
-            <span class="tag-fedbatch">Fed-batch</span> mode. During this phase the
-            culture volume only decreases due to sampling, so concentration changes are a
-            faithful proxy for cellular activity. No volume data are needed.
-          </p>
-
-          <h6 style="font-weight:400;color:var(--md-text-secondary);margin-left:16px;">4.2.1 Integral Viable Cell Density (IVCD)</h6>
-          <p>
-            Specific rates are normalized by the total biomass exposure during the
-            interval, approximated with the trapezoid rule:
-          </p>
-          <div class="eq-block">
-            $$IVCD_2 = IVCD_1 + \frac{VCD_1 + VCD_2}{2} \cdot \Delta t \quad \left[\frac{\text{cells} \cdot \text{h}}{\text{mL}}\right]$$
-          </div>
-
-          <h6 style="font-weight:400;color:var(--md-text-secondary);margin-left:16px;">4.2.2 Specific consumption and production rates</h6>
-          <p>
-            For any metabolite, the specific rate is the concentration change normalized
-            by the IVCD increment in that same interval:
-          </p>
-          <div class="eq-block">
-            $$q_i = \frac{\Delta C_i}{\Delta IVCD} \quad \text{where} \quad \Delta IVCD = \frac{VCD_1 + VCD_2}{2} \cdot \Delta t$$
-          </div>
-
-          <div class="table-responsive mb-2">
-            <table class="table table-sm table-bordered">
-              <thead class="table-light">
-                <tr><th>Rate</th><th>Formula</th><th>Sign</th><th>Units</th></tr>
-              </thead>
-              <tbody>
-                <tr><td>qGlc</td><td>$(Glc_1 - Glc_2)\,/\,\Delta IVCD$</td><td>+ consumed</td><td>pmol/cell/day</td></tr>
-                <tr><td>qLac</td><td>$(Lac_2 - Lac_1)\,/\,\Delta IVCD$</td><td>+ produced</td><td>pmol/cell/day</td></tr>
-                <tr><td>qP</td><td>$(rP_2 - rP_1)\,/\,\Delta IVCD$</td><td>+ produced</td><td>pg/cell/day</td></tr>
-                <tr><td>qGln</td><td>$(Gln_1 - Gln_2)\,/\,\Delta IVCD$</td><td>+ consumed</td><td>pmol/cell/day</td></tr>
-                <tr><td>qGlu</td><td>$(Glu_2 - Glu_1)\,/\,\Delta IVCD$</td><td>+ produced</td><td>pmol/cell/day</td></tr>
-              </tbody>
-            </table>
-          </div>
-
-          <h6 style="font-weight:400;color:var(--md-text-secondary);margin-left:16px;">4.2.3 Metabolic yields</h6>
-          <div class="eq-block">
-            $$Y_{Lac/Glc} = \frac{Lac_2 - Lac_1}{Glc_1 - Glc_2} \quad [\text{g/g}]
-            \qquad
-            Y_{Glu/Gln} = \frac{Glu_2 - Glu_1}{Gln_1 - Gln_2} \quad [\text{mol/mol}]$$
-          </div>
-          <p>Computed only when net substrate consumption exceeds the configurable screening limit:
-            initially 0.1 g/L for glucose and 0.05 mM for glutamine per interval.
-            These are configurable screening defaults, not instrument precision specifications. Rates q remain available.</p>
-
-          <h6>4.3 Mass-balance calculations: fed-batch phase of Fed-batch</h6>
-          <p>
-            Used in <span class="tag-fedbatch">Fed-batch</span> mode
-            <strong>from the first feed event onwards</strong> (i.e. from the first interval
-            that starts at a row where <code>is_post_feed = TRUE</code>).
-            Once feeding begins, a bolus of concentrated medium dilutes metabolites and
-            increases the working volume. A raw concentration drop in glucose could reflect
-            cellular consumption <em>or</em> simple dilution from the feed. To isolate the
-            biological signal, calculations migrate to
-            <strong>total masses and total cell counts</strong> inside the reactor.
-          </p>
-
-          <p>With <code>Vol_Removed_mL</code>, sampling losses are excluded from
-            mass changes, total cell changes and the cell integral. Select whether
-            volumes were recorded before or after sampling. For volumes recorded
-            after sampling, the biological end volume is
-            <code>Vol_mL + Vol_Removed_mL</code>. For volumes recorded before
-            sampling, the biological start volume is
-            <code>Vol_mL − Vol_Removed_mL</code>.</p>
-          <h6 style="font-weight:400;color:var(--md-text-secondary);margin-left:16px;">4.3.1 Total viable cells and ITVC</h6>
-          <div class="eq-block">$$TC = VCD \times V$$</div>
-          <div class="eq-block">
-            $$ITVC_2 = ITVC_1 + \frac{TC_1 + TC_2}{2} \cdot \Delta t \quad [\text{cells} \cdot \text{h}]$$
-          </div>
-
-          <h6 style="font-weight:400;color:var(--md-text-secondary);margin-left:16px;">4.3.2 Total masses and specific rates</h6>
-          <div class="eq-block">$$M_i = C_i \times V$$</div>
-          <div class="eq-block">
-            $$q_i = \frac{\Delta M_i}{\Delta ITVC} \quad \text{where} \quad \Delta ITVC = \frac{TC_1 + TC_2}{2} \cdot \Delta t$$
-          </div>
-
-          <div class="table-responsive mb-2">
-            <table class="table table-sm table-bordered">
-              <thead class="table-light">
-                <tr><th>Rate</th><th>Formula</th><th>Sign</th><th>Units</th></tr>
-              </thead>
-              <tbody>
-                <tr><td>qGlc</td><td>$(M_{Glc,1} - M_{Glc,2})\,/\,\Delta ITVC$</td><td>+ consumed</td><td>pmol/cell/day</td></tr>
-                <tr><td>qLac</td><td>$(M_{Lac,2} - M_{Lac,1})\,/\,\Delta ITVC$</td><td>+ produced</td><td>pmol/cell/day</td></tr>
-                <tr><td>qP</td><td>$(M_{rP,2} - M_{rP,1})\,/\,\Delta ITVC$</td><td>+ produced</td><td>pg/cell/day</td></tr>
-                <tr><td>qGln</td><td>$(M_{Gln,1} - M_{Gln,2})\,/\,\Delta ITVC$</td><td>+ consumed</td><td>pmol/cell/day</td></tr>
-                <tr><td>qGlu</td><td>$(M_{Glu,2} - M_{Glu,1})\,/\,\Delta ITVC$</td><td>+ produced</td><td>pmol/cell/day</td></tr>
-              </tbody>
-            </table>
-          </div>
-
-          <h6 style="font-weight:400;color:var(--md-text-secondary);margin-left:16px;">4.3.3 Metabolic yields</h6>
-          <div class="eq-block">
-            $$Y_{Lac/Glc} = \frac{M_{Lac,2} - M_{Lac,1}}{M_{Glc,1} - M_{Glc,2}} \quad [\text{g/g}]
-            \qquad
-            Y_{Glu/Gln} = \frac{M_{Glu,2} - M_{Glu,1}}{M_{Gln,1} - M_{Gln,2}} \quad [\text{mol/mol}]$$
-          </div>
-          <p>The same limits are converted to amounts using the mean biological volume in liters.
-            Negative net consumption never qualifies. Glucose-based cell yields use the glucose limit;
-            cells/Glu still requires positive net glutamate production and has no analytical limit.</p>
-          <p>Post-feed concentrations should be measured after mixing. Clonalyzer uses supplied values
-            and never reconstructs missing post-feed measurements. Document the provenance and
-            assumptions of any estimated inputs alongside your data.</p>
-
-          <h6>4.4 Fluorescence rates (optional)</h6>
-          <div class="eq-block">
-            $$\frac{dGFP}{dt} = \frac{GFP_2 - GFP_1}{\Delta t} \quad [\text{A.U./h}]
-            \qquad
-            \frac{dTMRM}{dt} = \frac{TMRM_2 - TMRM_1}{\Delta t} \quad [\text{A.U./h}]$$
-          </div>
-
-          <!-- 5. Phase classification -->
-          <h5>5. Phase classification</h5>
-          <p>
-            Each row is labeled based on culture time using two configurable boundaries:
-          </p>
-          <ul>
-            <li><strong>Exponential phase</strong>: $t_{\text{start}} \leq t \leq t_{\text{end}}$ (default: 0 – 96 h)</li>
-            <li><strong>Stationary phase</strong>: all other timepoints</li>
-          </ul>
-          <p>
-            Initial row labels use the default 0–96 h window. Summary windows are
-            changed in the exponential and stationary bar tabs after analysis.
-            Feeding onset is detected automatically from the first <code>is_post_feed = TRUE</code>
-            sample in each culture and determines the balance method independently of these windows.
-            Each culture contributes one integral estimate from complete biological intervals:
-            sum of consumed/produced quantities divided by the cell integral over those same intervals.
-            Batch uses concentration changes and IVCD. Fed-batch uses amounts and ITVC throughout
-            the summary, converting initial concentration-based intervals with their mean volume.
-            Growth summaries use interval means by default. Log-linear regression has its own optional window.
-            Fluorescence derivatives retain duration weighting. Feed dilution jumps are excluded.
-            Bars show mean ± sample SD across independent cultures. The heatmap and optional tests use
-            these recalculated culture values.
-          </p>
+          <h3>Phase summaries</h3>
+          <p>Only complete intervals inside the window count. Each culture contributes one value; bars show mean ± SD across cultures.</p>
           <div class="eq-block">$$q_{\mathrm{phase}} = K\,\frac{\sum_i \Delta A_i}{\sum_i E_i}
-            \qquad Y_{\mathrm{phase}} = \frac{\sum_{i\in P}\Delta A_{\mathrm{product},i}}
-            {\sum_{i\in P}\Delta A_{\mathrm{substrate},i}}$$</div>
-          <p><em>K</em> converts units, including hours to days. Each rate uses only intervals with its
-            metabolite measured. <em>P</em> contains intervals with both yield components measured.
-            Yields include signed changes before checking positive net consumption against
-            minimum × mean window volume × number of paired intervals (volume factor 1 in Batch).
-            They are never averages of interval yields. This describes the default integral method;
-            the legacy option instead averages interval values weighted by duration. Missing coverage stays explicit in the CSV,
-            alongside balances, integrals, denominator limits and estimator names.
-            See <a href="docs/calculos.md" target="_blank" rel="noopener">the full calculation method</a>.</p>
-
-          <!-- 6. Calculation modes summary -->
-          <h5>6. Calculation modes summary</h5>
-
-          <p>
-            The mode is selected by the user in the <strong>Culture mode</strong> selector
-            before running the analysis. The table below summarises which formula applies
-            to each interval depending on the mode and the culture phase.
-          </p>
-
-          <div class="table-responsive mb-3">
-            <table class="table table-sm table-bordered align-middle">
-              <thead class="table-light">
-                <tr>
-                  <th>Mode</th>
-                  <th>Phase / condition</th>
-                  <th>Normalizer</th>
-                  <th>Rate formula</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td rowspan="1"><span class="tag-batch">Batch</span></td>
-                  <td>All intervals</td>
-                  <td>IVCD (cells·h/mL)</td>
-                  <td>$q_i = \Delta C_i\,/\,\Delta IVCD$</td>
-                </tr>
-                <tr>
-                  <td rowspan="2"><span class="tag-fedbatch">Fed-batch</span></td>
-                  <td>Before first feed event (<code>is_post_feed</code> still <code>FALSE</code>)</td>
-                  <td>IVCD (cells·h/mL)</td>
-                  <td>$q_i = \Delta C_i\,/\,\Delta IVCD$</td>
-                </tr>
-                <tr>
-                  <td>From first feed event onwards (interval starts at <code>is_post_feed = TRUE</code>)</td>
-                  <td>ITVC (cells·h)</td>
-                  <td>$q_i = \Delta M_i\,/\,\Delta ITVC$</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <h6>Optional summary methods</h6>
-          <p>Growth summaries offer duration-weighted interval means or regression of ln(VCD) against time.
-            Regression uses pre-feed samples and an independent window. R² is reported only with three or more points.</p>
-          <p>Comparisons offer Welch with Holm or ANOVA with Tukey HSD over all clone pairs.
-            The default heatmap shows percentage changes relative to the selected control in both phases.
-            Z-score remains available. Colors saturate at ±100%, while cell labels retain actual percentages.
-            Hatched cells indicate missing data or an unstable control.</p>
-          <p>Cell integrals can display biological intervals or measured sample endpoints.
-            Both are exported. This display setting does not change rate normalization.</p>
-
-          <h6>6.1 Batch mode: concentration-based (all intervals)</h6>
-          <div class="eq-block">$$q_i = \frac{\Delta C_i}{\Delta IVCD}
-            \quad \Delta IVCD = \frac{VCD_1 + VCD_2}{2} \cdot \Delta t
-            \quad [\text{cells·h/mL}]$$
-          </div>
-
-          <h6>6.2 Fed-batch: batch phase (concentration-based)</h6>
-          <p style="font-size:13px;color:var(--md-text-secondary);">
-            Identical to Batch mode. Applied to every interval before the first
-            <code>is_post_feed = TRUE</code> row in each Clone × Replicate group.
-          </p>
-
-          <h6>6.3 Fed-batch: fed-batch phase (mass-balance)</h6>
-          <div class="eq-block">
-            $$M_i = C_i \times V \quad [\text{g or mmol}]$$
-          </div>
-          <div class="eq-block">
-            $$q_i = \frac{\Delta M_i}{\Delta ITVC}
-            \quad \Delta ITVC = \frac{TC_1 + TC_2}{2} \cdot \Delta t
-            \quad TC = VCD \times V \quad [\text{cells·h}]$$
-          </div>
-          <p style="font-size:13px;color:var(--md-text-secondary);">
-            Applied from the first feed event onwards. Feed intervals
-            (<code>FALSE → TRUE</code> at the same <code>t_hr</code>) are always
-            skipped: they reflect medium addition, not cellular activity.
-          </p>
-
-          <h6>6.4 Growth rate μ: always VCD-based, both modes</h6>
-          <div class="eq-block">
-            $$\mu = \frac{\ln(VCD_2 / VCD_1)}{\Delta t} \quad [\text{h}^{-1}]$$
-          </div>
-
-          <h6>6.5 Choosing the right mode</h6>
+            \qquad Y_{\mathrm{phase}} = \frac{\sum_{i}\Delta A_{\mathrm{product},i}}{\sum_{i}\Delta A_{\mathrm{substrate},i}}$$</div>
           <ul>
-            <li>
-              <strong>Batch</strong>: use for batch cultures, or any dataset where
-              volume changes are caused only by sampling (not by feed additions).
-              Also the correct choice when comparing against concentration-based
-              literature values.
-            </li>
-            <li>
-              <strong>Fed-batch</strong>: use when the culture received one or
-              more bolus feeds. Requires <code>Vol_mL</code> and <code>is_post_feed</code>
-              in the CSV. The engine detects the first feed event automatically per
-              Clone × Replicate, or uses the manual onset provided in the Fed-batch settings.
-              An interval containing an unmeasured manual onset is excluded: the hour alone
-              cannot separate added nutrients from biological consumption.
-            </li>
+            <li>$\Delta A$ is the measured balance, $E$ the cell exposure and $K$ the unit conversion. Yields use only intervals with both components measured.</li>
+            <li>The legacy option averages interval values by duration, so it does not close the balance in general.</li>
+            <li>µ and cytometry derivatives are duration-weighted under both options. µ can also use a log-linear regression.</li>
+            <li>Yields need consumption above the threshold in <em>Advanced</em>. Thresholds are screening defaults, not instrument precision.</li>
+            <li><em>Exponential</em> and <em>Stationary</em> name the windows you choose; they are not detected.</li>
           </ul>
 
-        </div><!-- /modal-body -->
+          <h3>Comparisons</h3>
+          <ul>
+            <li><strong>Welch + Holm</strong> compares each clone with the control. <strong>ANOVA + Tukey</strong> compares all pairs.</li>
+            <li>Replicates are cultures, not timepoints; each group needs at least two.</li>
+            <li>Heatmap colors saturate at ±100%; labels show the actual change. Hatched cells have missing data or an unstable control.</li>
+          </ul>
 
+          <h3>Missing data</h3>
+          <p>Missing values are never filled in. A rate needs both ends of its interval measured.</p>
+        </div>
         <div class="modal-footer">
+          <a class="btn-md-text-sm" href="docs/calculos.md" target="_blank" rel="noopener">Full calculation reference ↗</a>
           <button type="button" class="btn-md-outlined" data-bs-dismiss="modal">Close</button>
         </div>
-
       </div>
     </div>
-  </div><!-- /methodsModal -->
+  </div>
 
-  <!-- Bootstrap JS -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <!-- App -->
-  <script src="app.js?v=20261219-brand-manual"></script>
+  <script src="app.js?v=20261219-ui"></script>
 </body>
 </html>

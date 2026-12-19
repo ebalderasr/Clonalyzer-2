@@ -30,7 +30,7 @@ async function main() {
     try {
         await fs.mkdir(images, {recursive: true});
         await page.goto(base, {waitUntil: "domcontentloaded"});
-        await page.waitForFunction(() => !document.getElementById("upload-section").classList.contains("d-none"), null, {timeout: 180000});
+        await page.waitForFunction(() => document.body.dataset.engine === "ready", null, {timeout: 180000});
         await page.evaluate(() => document.fonts.ready);
         assert(await page.locator(".hc-logo img").evaluate(img => img.complete && img.naturalWidth > 0));
         console.log("Application initialized; shared SVG logo loaded.");
@@ -38,7 +38,7 @@ async function main() {
         async function capture(name, scrollTarget = null, bottomSelector = null) {
             if (verifyOnly) return;
             if (scrollTarget) {
-                await page.locator(scrollTarget).evaluate(el => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 24));
+                await page.locator(scrollTarget).evaluate(el => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 88));
             } else {
                 await page.evaluate(() => window.scrollTo(0, 0));
             }
@@ -54,6 +54,7 @@ async function main() {
         }
 
         await page.locator("#file-input").setInputFiles(path.join(root, "examples/synthetic-demo.csv"));
+        await page.locator("#file-summary").waitFor();
         await capture("01-upload.png", null, "#analyze-btn");
         await page.locator("#analyze-btn").click();
         await page.waitForFunction(() => !document.getElementById("results-section").classList.contains("d-none")
@@ -79,13 +80,13 @@ async function main() {
         await capture("04-heatmap.png", ".figure-workspace", "#tab-heatmap .card");
 
         await page.locator("#nav-tab-lines-pane").click();
-        const firstEditor = page.locator("#tab-lines .chart-editor").first();
-        await firstEditor.locator("summary").click();
+        const firstEditor = page.locator("#tab-lines .chart-edit-btn").first();
+        await firstEditor.click();
         if (!verifyOnly) {
             await page.locator("#tab-lines .card").first().screenshot({path: path.join(images, "05-chart-editor.png"), animations: "disabled"});
             console.log("Captured 05-chart-editor.png");
         }
-        await firstEditor.locator("summary").click();
+        await firstEditor.click();
 
         await page.locator("#btn-pdf").click();
         await capture("06-export.png", "#results-section");
@@ -94,6 +95,7 @@ async function main() {
                 pdfSelectNone();
                 const selected = [...document.querySelectorAll('#pdf-chart-list input[data-group="lines"]')].slice(0, 4);
                 selected.forEach(input => { input.checked = true; });
+                updatePdfSelection();
             });
             const downloadEvent = page.waitForEvent("download");
             await page.locator(button).click();
@@ -115,6 +117,9 @@ async function main() {
         await page.setViewportSize({width: 390, height: 844});
         await page.evaluate(() => window.scrollTo(0, 0));
         assert(await page.locator(".hc-logo img").isVisible());
+        // Plotly redraws shortly after the viewport changes; a chart that never fits fails here.
+        await page.waitForFunction(() => [...document.querySelectorAll(".tab-pane.active .js-plotly-plot")]
+            .every(plot => plot.querySelector(".main-svg").getBoundingClientRect().width <= plot.clientWidth + 1));
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
         if (!verifyOnly) await page.screenshot({path: path.join(images, "07-mobile.png"), animations: "disabled"});
         console.log("Mobile header and page width verified at 390 px.");

@@ -112,7 +112,7 @@ No representa todas las fuentes de carbono del medio.
 
 ## Elegir cómo se resume una fase
 
-La opción **Tasas por fase** de la interfaz, o `phase_method` en la API, decide cómo
+La opción **Advanced → Phase rates** de la interfaz, o `phase_method` en la API, decide cómo
 se condensa una ventana a partir de sus intervalos.
 
 | | `integral` (por defecto) | `duration_weighted` |

@@ -1800,7 +1800,7 @@ def _window_bars(summary, metrics, comparisons, config):
         layout["meta"] = {"window": config, "parameter": metric, "clone_axis": True}
         # Numeric centers keep significance labels and scientific-notation-like
         # clone IDs (7E5, 001, ...) on the same finite axis as the bars.
-        layout["xaxis"] = {"title": "Clona", "type": "linear", "tickmode": "array",
+        layout["xaxis"] = {"title": "Clone", "type": "linear", "tickmode": "array",
                            "tickvals": list(range(len(clones))), "ticktext": list(clones),
                            "range": [-.5, len(clones) - .5], "showgrid": False, "zeroline": False}
         layout["barmode"] = "overlay"
@@ -1907,7 +1907,7 @@ def _window_heatmap(summary, metrics, comparisons, config):
                          "colorbar": {"title": "Z"}}],
             "layout": {"title": {"text": f"Z by parameter · {phase}: {config['start']:g}–{config['end']:g} h<br><sup>{subtitle.lstrip(' ·')}</sup>", "font": {"size": 14}},
                        "height": max(400, len(metrics) * 36 + 140), "margin": {"t": 80, "r": 65, "b": 70, "l": 215},
-                       "xaxis": {"title": "Clona", "type": "linear", "tickmode": "array", "tickvals": x_positions,
+                       "xaxis": {"title": "Clone", "type": "linear", "tickmode": "array", "tickvals": x_positions,
                                  "ticktext": clones, "range": [-.5, len(clones) - .5], "side": "bottom"},
                        "yaxis": {"type": "linear", "tickmode": "array", "tickvals": y_positions,
                                  "ticktext": labels, "range": [len(labels) - .5, -.5]}, "annotations": annotations,

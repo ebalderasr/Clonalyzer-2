@@ -1,5 +1,22 @@
 # Registro de cambios
 
+## Sin publicar — rediseño de la interfaz
+
+- **Setup → Results.** Se puede volver a la configuración, ajustar y repetir el
+  análisis sin cargar de nuevo el archivo.
+- El motor carga en segundo plano: ya no bloquea la elección del archivo.
+- Al elegir un CSV se muestran clonas, cultivos, muestras, tiempos y mediciones,
+  y se señalan las columnas obligatorias ausentes. Se avisa si el modo de cultivo no
+  corresponde al archivo. El motor de Python sigue siendo quien valida los datos.
+- Botones para cargar el ejemplo sintético y descargar una plantilla.
+- Menú lateral agrupado (Time course, Phases, Relationships) en lugar de ocho pestañas.
+- Un solo selector de control, en la barra superior. La prueba y α aparecen solo al
+  activar la comparación. Se quitó **Update**: los cambios ya se aplicaban solos.
+- Títulos legibles en las gráficas y los PDF. Los nombres de archivo del ZIP no cambian.
+- Textos, ventana Methods y pie de página reducidos a lo necesario; el detalle queda en
+  `docs/`. Letra mayor, sin fuentes externas, y avisos que no bloquean la página.
+- El eje de clonas dice «Clone» en lugar de «Clona». Los cálculos no cambian.
+
 ## Sin publicar — identidad visual y manual de producto
 
 - Se integró el símbolo aprobado de C y curvas como SVG compartido por cabecera,

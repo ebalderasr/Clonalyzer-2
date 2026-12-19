@@ -10,6 +10,8 @@
 let pyodide = null;
 let results = null;
 let selectedFile = null;
+let fileInfo = null;         // what the selected CSV contains, read before the analysis
+let enginePromise = null;    // resolves when Python and the analysis code are ready
 let postFeedVisible = true;
 const chartEdits = new Map();
 let plotlyLoadPromise = null;
@@ -187,7 +189,7 @@ let elFluorGFP, elFluorTMRM, elFluorBODIPY, elFluorCellROX;
 // ── Plotly config used for all interactive charts ──────────────────────────────
 const PLOTLY_CONFIG = {
     responsive:              true,
-    displayModeBar:          true,
+    displayModeBar:          "hover",
     modeBarButtonsToRemove:  ["select2d", "lasso2d"],
     displaylogo:             false,
     toImageButtonOptions:    { format: "png", width: 900, height: 500, scale: 2 },
@@ -215,6 +217,7 @@ document.addEventListener("DOMContentLoaded", () => {
             document.querySelectorAll(".culture-mode-card").forEach(card => card.classList.remove("selected"));
             radio.closest(".culture-mode-card").classList.add("selected");
             updateFedbatchSettings();
+            updateModeAdvice();
         });
     });
     elFluorTMRM          = document.getElementById("fluor-tmrm");
@@ -231,10 +234,61 @@ document.addEventListener("DOMContentLoaded", () => {
         if (selectedFile) handleFile(selectedFile);
     });
 
+    document.getElementById("step-setup").addEventListener("click", () => showView("setup"));
+    document.getElementById("step-results").addEventListener("click", () => showView("results"));
+    document.getElementById("batch-postfeed-warning-action").addEventListener("click", () => showView("setup"));
+    document.getElementById("btn-example").addEventListener("click", loadExample);
+    document.getElementById("btn-template").addEventListener("click", downloadTemplate);
+    document.getElementById("mode-advice-switch").addEventListener("click", event => {
+        document.getElementById(event.currentTarget.dataset.mode).click();
+    });
+    document.getElementById("btn-retry-init").addEventListener("click", () => {
+        // A blocked <script> cannot be fetched again without reloading the page.
+        if (typeof loadPyodide === "undefined") location.reload();
+        else startEngine();
+    });
+    document.getElementById("btn-figure-options").addEventListener("click", event => {
+        const hidden = document.getElementById("clone-colors-section").classList.toggle("d-none");
+        event.currentTarget.setAttribute("aria-expanded", String(!hidden));
+    });
+    const pdfModal = document.getElementById("pdf-modal");
+    pdfModal.addEventListener("click", event => { if (event.target === pdfModal) closePdfModal(); });
+    pdfModal.addEventListener("close", () => document.body.append(document.getElementById("toasts")));
+    document.getElementById("pdf-chart-list").addEventListener("change", event => {
+        const group = event.target.dataset.toggleGroup;
+        if (group) pdfCheckboxes(group).forEach(box => { box.checked = event.target.checked; });
+        updatePdfSelection();
+    });
+
     setupDropZone();
     setupTabResizeListener();
-    initPyodide();
+    startEngine();
 });
+
+/** Switch between setup, processing and results without discarding any of them. */
+function showView(view) {
+    elUploadSection.classList.toggle("d-none", view !== "setup");
+    elProcessSection.classList.toggle("d-none", view !== "processing");
+    elResultsSection.classList.toggle("d-none", view !== "results");
+    const setup = document.getElementById("step-setup"), done = document.getElementById("step-results");
+    setup.disabled = view === "processing";
+    done.disabled = view === "processing" || !results;
+    setup.toggleAttribute("aria-current", view !== "results");
+    done.toggleAttribute("aria-current", view === "results");
+    if (view !== "results") setup.setAttribute("aria-current", "step");
+    else done.setAttribute("aria-current", "step");
+    window.scrollTo(0, 0);
+    if (view === "results") resizeActiveCharts();
+}
+
+/** The window may have changed size while the results were hidden. */
+function resizeActiveCharts() {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        document.querySelectorAll(".tab-pane.active .js-plotly-plot").forEach(div => {
+            if (div.offsetParent && div._fullLayout) Promise.resolve(Plotly.Plots.resize(div)).then(() => fitRelativeHeatmap(div));
+        });
+    }));
+}
 
 function updateFedbatchSettings() {
     const fedbatch = document.getElementById("mode-fedbatch").checked;
@@ -244,10 +298,8 @@ function updateFedbatchSettings() {
 }
 
 const PHASE_METHOD_HINTS = {
-    integral: "Each rate is its own measured balance divided by the matching cell exposure; " +
-        "each yield is a ratio of paired totals.",
-    duration_weighted: "Each parameter is the mean of its interval values, weighted by interval " +
-        "duration. Kept to reproduce analyses made before December 2026.",
+    integral: "Measured balance ÷ cell exposure.",
+    duration_weighted: "Only to reproduce analyses made before December 2026.",
 };
 
 function updatePhaseMethodHint() {
@@ -262,51 +314,39 @@ function updateCytometrySettings() {
     channels.classList.toggle("d-none", !enabled);
     const count = document.querySelectorAll(".fluor-check:checked").length;
     document.getElementById("cytometry-status").textContent = enabled
-        ? `On · ${count} ${count === 1 ? "channel" : "channels"}` : "Off";
+        ? `${count} ${count === 1 ? "channel" : "channels"}`
+        : fileInfo?.columns.some(([label]) => label === "Cytometry") ? "Found in your file" : "";
 }
 
 // ── Pyodide initialization ─────────────────────────────────────────────────────
+function startEngine() {
+    enginePromise = initPyodide();
+    enginePromise.catch(() => {});  // reported in the status line; handleFile awaits it again
+}
+
 async function initPyodide() {
     try {
         hide(document.getElementById("btn-retry-init"));
-        elInitMsg.style.color = "var(--md-text)";
+        elInitSection.classList.remove("is-error");
+        show(elInitSection);
+        setInitProgress("Loading analysis engine…", 10);
         await ensurePlotly();
-        setInitProgress("Preparing workspace…", 15);
-        setInitStep(1, "active");
-        pyodide = await loadPyodide();
-
-        setInitProgress("Loading analysis tools…", 40);
-        setInitStep(1, "done");
-        setInitStep(2, "active");
+        if (typeof loadPyodide === "undefined") throw new Error("check your connection");
+        pyodide ??= await loadPyodide();
+        setInitProgress("Loading analysis engine…", 40);
         await pyodide.loadPackage(["pandas", "numpy", "scipy"]);
-
-        setInitProgress("Almost ready…", 80);
-        setInitStep(2, "done");
-        setInitStep(3, "active");
+        setInitProgress("Loading analysis engine…", 80);
         const resp = await fetch("clonalyzer.py?v=" + Date.now());
-        if (!resp.ok) throw new Error("Could not load clonalyzer.py");
-        const code = await resp.text();
-        await pyodide.runPythonAsync(code);
-
-        setInitProgress("Ready!", 100);
-        setInitStep(3, "done");
-        await sleep(500);
-        show(elUploadSection);
+        if (!resp.ok) throw new Error("could not load clonalyzer.py");
+        await pyodide.runPythonAsync(await resp.text());
         hide(elInitSection);
+        document.body.dataset.engine = "ready";
     } catch (err) {
-        elInitMsg.textContent = "Error loading application: " + err.message;
-        elInitMsg.style.color = "var(--md-error)";
         console.error(err);
-        let retry = document.getElementById("btn-retry-init");
-        if (!retry) {
-            retry = document.createElement("button");
-            retry.id = "btn-retry-init";
-            retry.className = "btn-md-outlined";
-            retry.textContent = "Retry loading";
-            retry.onclick = initPyodide;
-            elInitSection.appendChild(retry);
-        }
-        show(retry);
+        elInitMsg.textContent = "The analysis engine did not load: " + err.message;
+        elInitSection.classList.add("is-error");
+        show(document.getElementById("btn-retry-init"));
+        throw new Error("The analysis engine did not load. Use Retry below.");
     }
 }
 
@@ -340,19 +380,12 @@ async function ensurePlotly() {
     finally { plotlyLoadPromise = null; }
 }
 
-function setInitStep(n, state) {
-    const step = document.getElementById(`init-step-${n}`);
-    if (!step) return;
-    step.classList.remove("active", "done");
-    step.classList.add(state);
-    const dot = step.querySelector(".init-step-dot");
-    if (dot && state === "done") dot.textContent = "✓";
-}
-
 function setInitProgress(msg, pct) {
     elInitMsg.textContent       = msg;
     elInitBar.style.width       = pct + "%";
     elInitBar.setAttribute("aria-valuenow", pct);
+    // Analyze can be pressed before the engine is ready: show the same wait there.
+    if (!elProcessSection.classList.contains("d-none")) setProcessProgress(msg, pct);
 }
 
 // ── Drop zone ──────────────────────────────────────────────────────────────────
@@ -370,11 +403,15 @@ function setupDropZone() {
         const file = e.dataTransfer.files[0];
         if (file) selectFile(file);
     });
-    elDropZone.addEventListener("click", () => elFileInput.click());
+    const browse = () => {
+        elFileInput.value = "";  // picking the same file again must reload its edits
+        elFileInput.click();
+    };
+    elDropZone.addEventListener("click", browse);
     elDropZone.addEventListener("keydown", e => {
         if (e.target === elDropZone && (e.key === "Enter" || e.key === " ")) {
             e.preventDefault();
-            elFileInput.click();
+            browse();
         }
     });
     elFileInput.addEventListener("change", e => {
@@ -382,25 +419,146 @@ function setupDropZone() {
     });
 }
 
-function selectFile(file) {
+const REQUIRED_COLUMNS = ["t_hr", "Clone", "Rep", "VCD"];
+// [label, columns]: what the file summary reports as available.
+const COLUMN_LABELS = [
+    ["VCD", ["VCD"]], ["Dead cells", ["DCD"]], ["Viability", ["Viab_pct"]], ["Glucose", ["Glc_g_L"]],
+    ["Lactate", ["Lac_g_L"]], ["Glutamine", ["Gln_mM"]], ["Glutamate", ["Glu_mM"]], ["Product", ["rP_mg_L"]],
+    ["Osmolarity", ["OsM"]], ["pH", ["pH"]], ["O2", ["O2"]], ["CO2", ["CO2"]], ["Volume", ["Vol_mL"]],
+    ["Cytometry", ["GFP_mean", "TMRM_mean", "Bodipy_mean", "CellROX_mean"]],
+];
+const TEMPLATE_COLUMNS = ["t_hr", "Clone", "Rep", "VCD", "DCD", "Viab_pct", "is_post_feed", "Vol_mL", "Vol_Removed_mL",
+    "Glc_g_L", "Lac_g_L", "Gln_mM", "Glu_mM", "rP_mg_L", "OsM", "pH", "O2", "CO2", "GFP_mean", "GFP_std",
+    "TMRM_mean", "TMRM_std", "Bodipy_mean", "Bodipy_std", "CellROX_mean", "CellROX_std"];
+
+/** Split CSV text into rows of trimmed cells, honoring quoted fields. */
+function parseCsv(text, delimiter, limit = Infinity) {
+    const rows = [];
+    let row = [], cell = "", quoted = false;
+    const endRow = () => { row.push(cell.trim()); rows.push(row); row = []; cell = ""; };
+    for (let i = 0; i < text.length && rows.length < limit; i++) {
+        const ch = text[i];
+        if (quoted) {
+            if (ch !== '"') cell += ch;
+            else if (text[i + 1] === '"') { cell += '"'; i++; }
+            else quoted = false;
+        } else if (ch === '"') quoted = true;
+        else if (ch === delimiter) { row.push(cell.trim()); cell = ""; }
+        else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; endRow(); }
+        else cell += ch;
+    }
+    if ((cell || row.length) && rows.length < limit) endRow();
+    return rows;
+}
+
+/** Describe a CSV for the setup screen. The Python loader stays the authority on validity. */
+function inspectCsv(rawText) {
+    const text = rawText.replace(/^\uFEFF/, "");
+    let best = {found: [], delimiter: ",", headerRow: 0, names: []};
+    for (const delimiter of [",", ";", "\t"]) {
+        parseCsv(text, delimiter, 2).forEach((names, headerRow) => {
+            const found = REQUIRED_COLUMNS.filter(name => names.includes(name));
+            if (found.length > best.found.length) best = {found, delimiter, headerRow, names};
+        });
+    }
+    const missing = REQUIRED_COLUMNS.filter(name => !best.found.includes(name));
+    if (missing.length) return {missing, columns: []};
+    const rows = parseCsv(text, best.delimiter).slice(best.headerRow + 1).filter(row => row.some(Boolean));
+    const column = name => {
+        const index = best.names.indexOf(name);
+        return index < 0 ? [] : rows.map(row => row[index] || "");
+    };
+    const clones = column("Clone"), reps = column("Rep");
+    const times = column("t_hr").filter(Boolean).map(value => Number(value.replace(",", "."))).filter(Number.isFinite);
+    return {
+        missing, samples: rows.length,
+        clones: new Set(clones.filter(Boolean)).size,
+        cultures: new Set(clones.map((clone, i) => JSON.stringify([clone, reps[i]]))).size,
+        start: times.reduce((a, b) => Math.min(a, b), Infinity),
+        end: times.reduce((a, b) => Math.max(a, b), -Infinity),
+        columns: COLUMN_LABELS.filter(([, names]) => names.some(name => column(name).some(Boolean))),
+        hasVolume: best.names.includes("Vol_mL"),
+        hasPostFeed: column("is_post_feed").some(value => ["true", "1", "si", "sí", "yes"].includes(value.toLowerCase())),
+    };
+}
+
+async function selectFile(file) {
     if (!file.name.toLowerCase().endsWith(".csv")) {
-        alert("Please select a CSV file.");
+        notify("Choose a CSV file.", "error");
         return;
     }
     selectedFile = file;
+    let info;
+    try { info = inspectCsv(await file.text()); }
+    catch (err) { console.error(err); info = {missing: [], columns: [], error: "This file could not be read."}; }
+    if (selectedFile !== file) return;  // another file was chosen meanwhile
+    fileInfo = info;
 
-    // Update drop zone to file-selected state
     elDropZone.querySelector(".dz-default-state").classList.add("d-none");
     const fileState = elDropZone.querySelector(".dz-file-state");
     fileState.classList.remove("d-none");
     fileState.querySelector(".dz-filename").textContent = file.name;
     elDropZone.classList.add("dz-ready");
+    hide(document.getElementById("analysis-error"));
 
-    // Enable Analyze button
-    elAnalyzeBtn.disabled = false;
-    elAnalyzeBtn.classList.add("is-ready");
-    elAnalyzeHint.textContent = "File ready. Choose a method, then analyze.";
-    elAnalyzeHint.classList.add("analyze-hint-ready");
+    const problem = info.error
+        || (info.missing.length ? `Missing columns: ${info.missing.join(", ")}. Names must match exactly, in row 1 or 2.` : "")
+        || (!info.samples ? "This file has headers but no samples." : "");
+    const error = document.getElementById("file-error");
+    error.textContent = problem;
+    error.classList.toggle("d-none", !problem);
+    if (info.missing.length) document.getElementById("csv-spec").open = true;
+
+    document.getElementById("file-summary").classList.toggle("d-none", Boolean(problem));
+    if (!problem) {
+        for (const [id, value] of [["clones", info.clones], ["cultures", info.cultures], ["samples", info.samples],
+            ["time", Number.isFinite(info.start) ? `${info.start}–${info.end}` : "—"]]) {
+            document.getElementById(`stat-${id}`).textContent = value;
+        }
+        document.getElementById("file-columns").replaceChildren(...info.columns.map(([label]) => {
+            const chip = document.createElement("li"); chip.textContent = label; return chip;
+        }));
+    }
+    updateModeAdvice();
+    updateCytometrySettings();
+    setAnalyzeReady(!problem, problem ? "Fix the file to continue" : "");
+}
+
+function setAnalyzeReady(ready, hint) {
+    elAnalyzeBtn.disabled = !ready;
+    elAnalyzeHint.textContent = hint;
+}
+
+/** Point out a culture mode that does not match the file; the choice stays with the user. */
+function updateModeAdvice() {
+    const fedbatch = document.getElementById("mode-fedbatch").checked;
+    const advice = document.getElementById("mode-advice");
+    const button = document.getElementById("mode-advice-switch");
+    let text = "";
+    if (fileInfo?.samples) {
+        const lacks = [!fileInfo.hasVolume && "Vol_mL", !fileInfo.hasPostFeed && "post-feed samples"].filter(Boolean);
+        if (!fedbatch && !lacks.length) text = "This file has feeds and volumes.";
+        if (fedbatch && lacks.length) text = `This file has no ${lacks.join(" or ")}.`;
+    }
+    document.getElementById("mode-advice-text").textContent = text;
+    button.textContent = fedbatch ? "Use Batch" : "Use Fed-batch";
+    button.dataset.mode = fedbatch ? "mode-batch" : "mode-fedbatch";
+    advice.classList.toggle("d-none", !text);
+}
+
+async function loadExample() {
+    try {
+        const response = await fetch("examples/synthetic-demo.csv");
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        await selectFile(new File([await response.blob()], "synthetic-demo.csv", {type: "text/csv"}));
+    } catch (err) {
+        console.error(err);
+        notify("The example could not be loaded.", "error");
+    }
+}
+
+function downloadTemplate() {
+    saveAs(new Blob([TEMPLATE_COLUMNS.join(",") + "\n"], {type: "text/csv;charset=utf-8"}), "clonalyzer-template.csv");
 }
 
 // ── Resize Plotly charts when a tab becomes visible ───────────────────────────
@@ -408,6 +566,11 @@ function setupTabResizeListener() {
     document.getElementById("plot-tabs")?.addEventListener("shown.bs.tab", e => {
         const paneId = e.target.getAttribute("data-bs-target");
         const pane = document.querySelector(paneId);
+        const workspace = document.querySelector(".figure-workspace");
+        const offset = getComputedStyle(document.querySelector(".md-action-bar")).position === "sticky" ? 80 : 0;
+        const top = workspace.getBoundingClientRect().top - offset;
+        if (top < 0) window.scrollBy(0, top);
+        e.target.scrollIntoView({block: "nearest", inline: "nearest"});
         pane?.querySelectorAll(".js-plotly-plot").forEach(div => {
             Promise.resolve(Plotly.Plots.resize(div)).then(() => fitRelativeHeatmap(div));
         });
@@ -428,28 +591,25 @@ async function fitRelativeHeatmap(plot) {
 
 // ── File processing ────────────────────────────────────────────────────────────
 async function handleFile(file) {
-    if (!file.name.toLowerCase().endsWith(".csv")) {
-        alert("Please select a CSV file.");
-        return;
-    }
-
-    hide(elUploadSection);
-    hide(elResultsSection);
-    show(elProcessSection);
+    // A pending window update belongs to the previous results.
+    windowSession++;
+    clearTimeout(comparisonTask.timer);
+    showView("processing");
     setProcessProgress("Reading file…", 2);
 
     try {
         elAnalyzeBtn.disabled = true;
         hide(document.getElementById("analysis-error"));
-        await ensurePlotly();
-        const csvText       = await file.text();
+        const csvText       = await file.text().catch(() => {
+            throw new Error("The file changed on disk. Choose it again.");
+        });
         const selectedMode  = document.querySelector('input[name="culture-mode"]:checked')?.value ?? "batch";
         const useVolume     = selectedMode === "fedbatch";
         const yieldLimits = ["min-delta-glucose", "min-delta-glutamine"].map(id => {
             const raw = document.getElementById(id).value.trim();
             const value = Number(raw);
             if (!raw || !Number.isFinite(value) || value < 0) {
-                throw new Error("Yield consumption thresholds must be finite numbers ≥ 0.");
+                throw new Error("Minimum consumption must be a number ≥ 0.");
             }
             return value;
         });
@@ -462,10 +622,11 @@ async function handleFile(file) {
             if (elFluorTMRM?.checked)    fluorParts.push("TMRM");
             if (elFluorBODIPY?.checked)  fluorParts.push("BODIPY");
             if (elFluorCellROX?.checked) fluorParts.push("CellROX");
-            if (!fluorParts.length) throw new Error("Select at least one cytometry channel, or turn cytometry off.");
+            if (!fluorParts.length) throw new Error("Choose at least one cytometry channel, or turn cytometry off.");
         }
         const fluorChannels = fluorParts.length ? fluorParts.join(",") : "";
 
+        await enginePromise;
         pyodide.globals.set("_progress_cb",    (msg, pct) => setProcessProgress(msg, pct));
         pyodide.globals.set("_csv_text",        csvText);
         pyodide.globals.set("_volume_after_sampling", document.getElementById("volume-basis").value === "after");
@@ -484,25 +645,16 @@ async function handleFile(file) {
         chartEdits.clear();
 
         // Show the section first: Plotly needs a laid-out container to size charts.
-        hide(elProcessSection);
-        show(elResultsSection);
+        showView("results");
         displayResults(results);
-        elResultsSection.scrollIntoView({ behavior: "smooth" });
 
     } catch (err) {
         console.error(err);
-        hide(elProcessSection);
-        hide(elResultsSection);
-        show(elUploadSection);
-        let error = document.getElementById("analysis-error");
-        if (!error) {
-            error = document.createElement("div");
-            error.id = "analysis-error";
-            error.className = "alert alert-danger";
-            error.setAttribute("role", "alert");
-            elUploadSection.prepend(error);
-        }
-        error.textContent = "Error: " + err.message;
+        results = null;  // the engine no longer holds the previous analysis
+        showView("setup");
+        const error = document.getElementById("analysis-error");
+        // Pyodide prefixes the message with a Python traceback.
+        error.textContent = String(err.message).trim().split("\n").pop().replace(/^\w*Error: /, "");
         show(error);
     } finally {
         elAnalyzeBtn.disabled = false;
@@ -518,16 +670,18 @@ function setProcessProgress(msg, pct) {
 // ── Results rendering ──────────────────────────────────────────────────────────
 function displayResults(r) {
     document.getElementById("results-file").textContent = selectedFile?.name || "";
+    document.getElementById("results-file").title = selectedFile?.name || "";
+    const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    document.getElementById("results-meta").textContent = [
+        r.info.scenario === "variable_volume" ? "Fed-batch" : "Batch",
+        plural(r.info.clones.length, "clone"), plural(fileInfo.cultures, "culture")].join(" · ");
     const control = document.getElementById("analysis-control");
     control.replaceChildren(...r.info.clones.map(clone => new Option(clone, clone)));
     control.value = selectedControl();
     const integral = document.getElementById("ivcd-basis");
     integral.value = r.info.comparison_settings.ivcd_basis || "biological";
     integral.onchange = () => scheduleWindowUpdate("exp");
-    control.onchange = () => {
-        document.querySelectorAll('.window-controls [name="control"]').forEach(select => { select.value = control.value; });
-        scheduleWindowUpdate("exp");
-    };
+    control.onchange = () => scheduleWindowUpdate("exp");
     const notes = document.getElementById("data-quality-notes");
     notes.replaceChildren();
     for (const message of r.info.warnings || []) {
@@ -544,26 +698,15 @@ function displayResults(r) {
     const batchWarn     = document.getElementById("batch-postfeed-warning");
     const batchWarnTitle = document.getElementById("batch-postfeed-warning-title");
     const batchWarnText = document.getElementById("batch-postfeed-warning-text");
-    const batchWarnNote = document.getElementById("batch-postfeed-warning-note");
     const modeWarnings = r.info.mode_warnings || [];
     if (modeWarnings.length > 0) {
-        batchWarnTitle.textContent = "Fed-batch requested, but the correction could not be applied";
-        batchWarnText.textContent = modeWarnings.join(" ");
-        batchWarnNote.innerHTML =
-            `Results were produced in <strong>Batch</strong> mode. ` +
-            `Add <code>Vol_mL</code> and a valid <code>is_post_feed</code> column ` +
-            `to enable the feed correction.`;
+        batchWarnTitle.textContent = "Analyzed as Batch";
+        batchWarnText.textContent = "The Fed-batch correction needs Vol_mL and post-feed samples (is_post_feed = TRUE).";
         batchWarn?.classList.remove("d-none");
     } else if (r.info.batch_postfeed_warning) {
         const n = r.info.n_postfeed_rows || 0;
-        batchWarnTitle.textContent = "Post-feed rows detected while running in Batch mode";
-        batchWarnText.textContent =
-            `${n} row${n !== 1 ? "s" : ""} with is_post_feed = TRUE were found in the CSV, ` +
-            `but the analysis ran in Batch mode. Rates were computed from concentrations, ` +
-            `without correcting for dilution by the feed.`;
-        batchWarnNote.innerHTML =
-            `To correct for dilution by the feed, consider <strong>Fed-batch</strong> mode, ` +
-            `which applies mass balances from the first feed event onwards.`;
+        batchWarnTitle.textContent = `${n} post-feed sample${n !== 1 ? "s" : ""} analyzed in Batch mode`;
+        batchWarnText.textContent = "Rates are not corrected for feed dilution. Fed-batch mode corrects it.";
         batchWarn?.classList.remove("d-none");
     } else {
         batchWarn?.classList.add("d-none");
@@ -572,7 +715,7 @@ function displayResults(r) {
     // Show post-feed toggle for fed-batch datasets OR batch datasets with post-feed rows
     postFeedVisible = true;
     const pfBtn = document.getElementById("btn-toggle-postfeed");
-    pfBtn.innerHTML = `<span class="material-icons" style="font-size:16px;vertical-align:middle;">visibility_off</span> Hide post-feed`;
+    pfBtn.textContent = "Hide post-feed";
     if (r.info.scenario === "variable_volume" || r.info.batch_postfeed_warning) {
         pfBtn.classList.remove("d-none");
     } else {
@@ -587,11 +730,7 @@ function displayResults(r) {
     populateMultiAxisTool(r.info.clones || [], r.avail_cols || []);
     document.getElementById("custom-corr-gallery").innerHTML = "";
     document.getElementById("multi-axis-gallery").innerHTML = "";
-    // Resize first-tab charts after the browser has finished layout
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-        document.querySelectorAll(".tab-pane.active .js-plotly-plot")
-            .forEach(div => Plotly.Plots.resize(div));
-    }));
+    resizeActiveCharts();
 }
 
 // ── Clone color pickers ────────────────────────────────────────────────────────
@@ -599,7 +738,7 @@ function renderColorPickers(clones, palette) {
     const container = document.getElementById("clone-color-pickers");
     container.replaceChildren();
     clones.forEach((c, i) => {
-        const chip = document.createElement("div");
+        const chip = document.createElement("label");
         chip.className = "clone-color-chip";
 
         const input = document.createElement("input");
@@ -610,7 +749,7 @@ function renderColorPickers(clones, palette) {
         input.title = `Color for ${c}`;
         input.addEventListener("input", () => {
             document.getElementById("palette-select").value = "custom";
-            showPalettePreview();
+            document.getElementById("btn-apply-colors").disabled = false;
         });
 
         const label = document.createElement("span");
@@ -620,7 +759,7 @@ function renderColorPickers(clones, palette) {
         chip.append(input, label);
         container.appendChild(chip);
     });
-    show(document.getElementById("clone-colors-section"));
+    document.getElementById("btn-apply-colors").disabled = true;
 }
 
 function setupPaletteSelector() {
@@ -629,26 +768,14 @@ function setupPaletteSelector() {
     select.appendChild(new Option("Custom colors", "custom"));
     select.value = results.info.palette_scheme || "clonalyzer";
     select.onchange = applySelectedPalette;
-    showPalettePreview();
-}
-
-function showPalettePreview() {
-    const colors = results.info.clones.map((_, i) => document.getElementById(`clone-color-${i}`).value);
-    const preview = document.getElementById("palette-swatches");
-    preview.replaceChildren(...colors.map(color => {
-        const swatch = document.createElement("span");
-        swatch.style.backgroundColor = color; swatch.title = color;
-        return swatch;
-    }));
-    document.getElementById("palette-note").textContent = "Control starts gray. All colors are editable.";
 }
 
 async function applySelectedPalette() {
     const select = document.getElementById("palette-select");
     const palette = CLONE_PALETTES[select.value];
-    if (!palette) { showPalettePreview(); return; }
+    if (!palette) return;
     try { assertWindowViewsCurrent(); }
-    catch (error) { select.value = results.info.palette_scheme || "clonalyzer"; alert(error.message); return; }
+    catch (error) { select.value = results.info.palette_scheme || "clonalyzer"; notify(error.message, "error"); return; }
     let colorIndex = 0;
     const colors = palette.colors.filter(color => color.toLowerCase() !== CONTROL_COLOR);
     const base = {};
@@ -659,7 +786,6 @@ async function applySelectedPalette() {
     results.info.base_palette = base;
     const effective = controlPalette(base);
     results.info.clones.forEach((clone, i) => { document.getElementById(`clone-color-${i}`).value = effective[clone]; });
-    showPalettePreview();
     select.disabled = true;
     try { await applyCloneColors(); }
     finally { select.disabled = false; }
@@ -695,24 +821,43 @@ async function applyCloneColors() {
         renderPlotTab("tab-heatmap",      newPlots.heatmap);
         renderPlotTab("tab-correlations", newPlots.correlations);
 
-        // Restore active tab resize
-        const activeBtn = document.querySelector("#plot-tabs .nav-link.active");
-        if (activeBtn) {
-            const paneId = activeBtn.getAttribute("data-bs-target");
-            document.querySelector(paneId)
-                ?.querySelectorAll(".js-plotly-plot")
-                .forEach(div => Plotly.Plots.resize(div));
-        }
+        btn.disabled = true;
+        resizeActiveCharts();
         // Clear custom correlations (they'll be regenerated with new colors on demand)
         document.getElementById("custom-corr-gallery").innerHTML = "";
         document.getElementById("multi-axis-gallery").innerHTML = "";
     } catch (err) {
-        alert("Error applying colors: " + err.message);
+        notify("Colors not applied: " + err.message, "error");
+        btn.disabled = false;
         console.error(err);
     } finally {
-        btn.disabled = false;
-        btn.textContent = "Apply to all charts";
+        btn.textContent = "Apply colors";
     }
+}
+
+// Readable names for the chart stems produced by clonalyzer.py.
+const CHART_NAMES = {
+    VCD: "Viable cell density", Glc: "Glucose", Lac: "Lactate", Gln: "Glutamine", Glu: "Glutamate",
+    Product: "Product titer", Vol: "Volume", Mu: "Growth rate (µ)", qGlc: "Glucose uptake (qGlc)",
+    qLac: "Lactate production (qLac)", qGln: "Glutamine uptake (qGln)", qGlu: "Glutamate production (qGlu)",
+    qC: "Carbon uptake (qC)", qP: "Specific productivity (qP)", YLacGlc: "Lactate / glucose yield",
+    YGluGln: "Glutamate / glutamine yield", YCellsGlc: "Cells / glucose yield", YCellsGlu: "Cells / glutamate yield",
+    IVCD: "Viable cell integral (IVCD)", ITVC: "Total viable cell integral (ITVC)",
+    CumulativeCarbon: "Cumulative carbon", TotalCarbon: "Total carbon", Bodipy: "BODIPY", CellRox: "CellROX",
+};
+const SHORT_NAMES = {mu: "µ", YLacGlc: "Y Lac/Glc", YGluGln: "Y Glu/Gln", Bodipy: "BODIPY", CellRox: "CellROX"};
+
+/** Reserve each chart's own height: Plotly measures its container when it redraws. */
+function chartHeight(spec) {
+    return spec?.layout.height ? ` style="height:${Number(spec.layout.height)}px"` : "";
+}
+
+function chartTitle(fname) {
+    const stem = fname.replace(/^\d+[a-z]?_/, "").replace(/_(Exp|Stat)$/, "");
+    if (stem.includes("_vs_")) return stem.split("_vs_").map(part => SHORT_NAMES[part] || part).join(" vs ");
+    const rate = stem.match(/^d(\w+)_dt$/);
+    if (rate) return `${CHART_NAMES[rate[1]] || rate[1]} rate of change`;
+    return CHART_NAMES[stem] || stem.replace(/_/g, " ");
 }
 
 /**
@@ -728,28 +873,27 @@ function renderPlotTab(tabId, plotsData) {
 
     const entries = Object.entries(plotsData || {}).filter(([k]) => !k.startsWith("__section__"));
     if (entries.length === 0) {
-        container.innerHTML = `<p class="text-muted text-center py-4">No plots available for this category.</p>`;
+        container.innerHTML = `<p class="empty-view">Your file has no data for this view.</p>`;
         return;
     }
 
     // Build card grid, inserting section headers for __section__ sentinels
     const allEntries = Object.entries(plotsData || {});
-    let panelIndex = 0;
-    container.innerHTML = allEntries.map(([fname, spec]) => {
+    const sections = allEntries.filter(([k]) => k.startsWith("__section__")).map(([k]) => k.slice("__section__".length));
+    const jump = sections.length < 2 ? "" : `<div class="col-12"><nav class="chips section-jump" aria-label="Sections">${
+        sections.map((title, i) => `<a href="#${tabId}-section-${i}">${escapeHtml(title)}</a>`).join("")}</nav></div>`;
+    container.innerHTML = jump + allEntries.map(([fname, spec]) => {
         if (fname.startsWith("__section__")) {
             const title = fname.slice("__section__".length);
-            return `<div class="col-12"><div class="plots-section-header">${escapeHtml(title)}</div></div>`;
+            return `<div class="col-12"><h2 class="plots-section-header" id="${tabId}-section-${sections.indexOf(title)}">${escapeHtml(title)}</h2></div>`;
         }
-        const panel = ++panelIndex;
+        const heatmap = tabId === "tab-heatmap";
         return `
-        <div class="col-12 ${tabId === "tab-heatmap" ? "" : "col-lg-6"} mb-4">
-            <div class="card ${tabId === "tab-heatmap" ? "heatmap-card" : ""} shadow-sm h-100">
-                <div class="card-header py-2 px-3 small text-muted">
-                    <span class="figure-panel-label">${panel <= 26 ? String.fromCharCode(96 + panel) : panel}</span>
-                    <span>${escapeHtml(fname.replace(/^\d+_/, "").replace(/_/g, " "))}</span>
-                </div>
-                <div class="card-body p-1">
-                    <div id="plot-${tabId}-${fname}" class="plotly-chart"></div>
+        <div class="col-12 ${heatmap ? "" : "col-lg-6"} mb-3">
+            <div class="card ${heatmap ? "heatmap-card" : ""} h-100">
+                <div class="card-header"><h3>${escapeHtml(heatmap ? "Heatmap" : chartTitle(fname))}</h3></div>
+                <div class="card-body">
+                    <div id="plot-${tabId}-${fname}" class="plotly-chart"${chartHeight(spec)}></div>
                 </div>
             </div>
         </div>`;
@@ -792,11 +936,23 @@ function applyChartEdit(spec, edit) {
 }
 
 function attachChartEditor(plot, spec) {
-    const details = document.createElement("details");
-    details.className = "chart-editor p-3 border-top";
+    const editor = document.createElement("form");
+    editor.className = "chart-editor d-none";
+    editor.id = `editor-${plot.id}`;
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "icon-btn chart-edit-btn";
+    toggle.title = "Edit chart";
+    toggle.setAttribute("aria-label", "Edit chart");
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-controls", editor.id);
+    toggle.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>`;
+    toggle.addEventListener("click", () => {
+        toggle.setAttribute("aria-expanded", String(!editor.classList.toggle("d-none")));
+    });
     const titleText = v => typeof v === "string" ? v : v?.text || "";
-    const field = (name, label, value, type = "text") => `<label class="small">${label}
-        <input class="form-control form-control-sm" name="${name}" type="${type}"
+    const field = (name, label, value, type = "text") => `<label>${label}
+        <input class="form-control" name="${name}" type="${type}"
                ${type === "number" ? 'step="any"' : ''} value="${escapeHtml(value ?? "")}"></label>`;
     const axisFields = (axis, prefix) => {
         const cfg = spec.layout[axis] || {};
@@ -804,30 +960,28 @@ function attachChartEditor(plot, spec) {
         const bounds = cfg.autorange ? [] : (cfg.range || []);
         const raw = value => value == null ? "" : cfg.type === "log" ? 10 ** value : value;
         return field(`${prefix}label`, `${prefix.toUpperCase()} label`, titleText(cfg.title)) +
-            (numeric ? field(`${prefix}min`, `${prefix.toUpperCase()} minimum`, raw(bounds[0]), "number") +
-             field(`${prefix}max`, `${prefix.toUpperCase()} maximum`, raw(bounds[1]), "number") +
-             `<label class="small"><input type="checkbox" name="${prefix}log" ${cfg.type === "log" ? 'checked' : ''}> Log scale</label>` : "");
+            (numeric ? field(`${prefix}min`, `${prefix.toUpperCase()} min (auto)`, raw(bounds[0]), "number") +
+             field(`${prefix}max`, `${prefix.toUpperCase()} max (auto)`, raw(bounds[1]), "number") +
+             `<label class="check"><input type="checkbox" name="${prefix}log" ${cfg.type === "log" ? 'checked' : ''}> ${prefix.toUpperCase()} log scale</label>` : "");
     };
-    details.innerHTML = `<summary class="small">Customize chart</summary><form class="mt-2">
-        <div class="chart-editor-fields">
+    editor.innerHTML = `<div class="chart-editor-fields">
         ${field("title", "Title", titleText(spec.layout.title))}
         ${axisFields("xaxis", "x")}${axisFields("yaxis", "y")}
         ${field("markerSize", "Marker size", spec.traces.find(t => t.marker?.size)?.marker.size || 8, "number")}
         ${field("lineWidth", "Line width", spec.traces.find(t => t.line?.width)?.line.width || 2, "number")}
-        <label class="small"><input type="checkbox" name="errors" ${spec.traces.some(t => t.error_y?.visible) ? 'checked' : ''}> Error bars (SD)</label>
-        </div><p class="small text-muted mt-2 mb-2">Blank limits use automatic scaling. Changes are included in ZIP and PDF exports.</p>
-        <button class="btn-md-outlined" type="submit">Apply</button>
-        <span class="chart-editor-status small ms-2" role="status"></span></form>`;
-    details.querySelector("form").addEventListener("submit", async event => {
+        <label class="check"><input type="checkbox" name="errors" ${spec.traces.some(t => t.error_y?.visible) ? 'checked' : ''}> Error bars (SD)</label>
+        </div><button class="btn-md-outlined" type="submit">Apply</button>
+        <span class="chart-editor-status" role="status"></span>`;
+    editor.addEventListener("submit", async event => {
         event.preventDefault();
         const form = event.currentTarget;
         const data = new FormData(form);
-        const status = details.querySelector(".chart-editor-status");
+        const status = editor.querySelector(".chart-editor-status");
         try {
             const edit = {title: data.get("title"), errors: data.has("errors")};
             for (const [name, max] of [["markerSize", 40], ["lineWidth", 12]]) {
                 const value = Number(data.get(name));
-                if (!Number.isFinite(value) || value <= 0 || value > max) throw new Error(`${name}: use a value > 0 and ≤ ${max}.`);
+                if (!Number.isFinite(value) || value <= 0 || value > max) throw new Error(`${name === "markerSize" ? "Marker size" : "Line width"}: use a value > 0 and ≤ ${max}.`);
                 edit[name] = value;
             }
             for (const [axis, prefix] of [["xaxis", "x"], ["yaxis", "y"]]) {
@@ -852,7 +1006,8 @@ function attachChartEditor(plot, spec) {
             status.textContent = "Applied";
         } catch (err) { status.textContent = err.message; }
     });
-    plot.parentElement.appendChild(details);
+    plot.closest(".card").querySelector(".card-header").append(toggle);
+    plot.parentElement.appendChild(editor);
 }
 
 // ── Recalculable phase summaries ───────────────────────────────────────────────
@@ -864,34 +1019,25 @@ function setupWindowViews(views) {
     for (const slot of ["exp", "stat", "heatmap"]) {
         const panel = document.getElementById(`window-controls-${slot}`);
         const config = views[slot].config;
-        const phaseLabel = slot === "exp" ? "Exponential" : "Stationary";
-        panel.innerHTML = `<h3 class="md-section-title">${slot === "heatmap" ? "Heatmap" : `${phaseLabel} window`}</h3>
-            <p class="small text-muted">${slot === "heatmap" ? "Compare both phases against your control." : "Change the window to update your figures."}</p>
-            <div class="window-fields">
-            ${slot === "heatmap" ? `<label>View<select name="heatmap-mode" class="form-select form-select-sm"><option value="relative">Change vs control (%)</option><option value="zscore">Z-score</option></select></label><label data-role="phase-selector">Phase<select name="phase" class="form-select form-select-sm"><option value="exp">Exponential</option><option value="stat">Stationary</option></select></label><div>Window: <output data-role="window"></output></div>` :
-              `<label>Start (h)<input id="${slot}-window-start" name="start" type="number" min="0" step="any" class="form-control form-control-sm" value="${config.start}"></label>
-               <label>End (h)<input id="${slot}-window-end" name="end" type="number" min="0" step="any" class="form-control form-control-sm" value="${config.end}"></label>`}
-            <label class="window-stats-toggle"><input id="${slot}-stats" name="stats" type="checkbox"> Compare to control</label>
-            <label>Control<select id="${slot}-control" name="control" class="form-select form-select-sm"></select></label>
-            <label>Test<select name="test_method" class="form-select form-select-sm"><option value="welch_holm">Welch + Holm</option><option value="anova_tukey">ANOVA + Tukey</option></select></label>
-            <label>α<select name="alpha" class="form-select form-select-sm"><option value="0.05">0.05</option><option value="0.01">0.01</option><option value="0.001">0.001</option></select></label>
-            <button class="btn-md-outlined" type="button" data-action="recalculate">Update</button></div>
-            ${slot !== "heatmap" ? `<details class="growth-options mt-3"><summary>Growth rate estimate</summary>
-              <div class="window-fields mt-2">
-              <label>Method<select id="${slot}-growth-method" name="growth-method" class="form-select form-select-sm"><option value="duration_weighted">Interval mean</option><option value="log_linear">Log-linear regression</option></select></label>
-              <label>Start (h)<input id="${slot}-growth-start" name="growth-start" type="number" min="0" step="any" class="form-control form-control-sm" value="${config.growth_start ?? config.start}"></label>
-              <label>End (h)<input id="${slot}-growth-end" name="growth-end" type="number" min="0" step="any" class="form-control form-control-sm" value="${config.growth_end ?? config.end}"></label></div></details>` : ""}
-            <p class="small mt-2 mb-1" data-role="status" role="status" aria-live="polite"></p>
-            <details class="window-coverage"><summary>Coverage notes</summary><ul class="small window-notes" data-role="notes"></ul></details>
-            <details class="window-comparisons d-none"><summary>Comparisons</summary>
-              <div class="table-responsive mt-2"><table class="table table-sm small"><thead><tr><th>Parameter</th><th>Clone</th><th>Control</th><th>n clone</th><th>n control</th><th>Difference</th><th>p</th><th>p adjusted</th><th>Status</th></tr></thead><tbody></tbody></table></div>
-            </details>`;
-        const control = panel.querySelector('[name="control"]');
-        for (const clone of results.info.clones) control.appendChild(new Option(clone, clone));
-        control.value = config.control || results.info.clones[0];
+        const number = (name, label, value) => `<label>${label}<input id="${slot}-${name.includes("-") ? name : `window-${name}`}" name="${name}" type="number" min="0" step="any" class="form-control" value="${value}"></label>`;
+        panel.innerHTML = `<div class="window-fields">
+            ${slot === "heatmap" ? `<label>Show<select name="heatmap-mode" class="form-select"><option value="relative">Change vs control (%)</option><option value="zscore">Z-score</option></select></label><label data-role="phase-selector">Phase<select name="phase" class="form-select"><option value="exp">Exponential</option><option value="stat">Stationary</option></select></label><div class="window-output">Window<output data-role="window"></output></div>` :
+              number("start", "From (h)", config.start) + number("end", "To (h)", config.end)}
+            <label class="window-stats-toggle"><input id="${slot}-stats" name="stats" type="checkbox"> Test vs control</label>
+            <label data-role="stats-field">Test<select name="test_method" class="form-select"><option value="welch_holm">Welch + Holm</option><option value="anova_tukey">ANOVA + Tukey</option></select></label>
+            <label data-role="stats-field">α<select name="alpha" class="form-select"><option value="0.05">0.05</option><option value="0.01">0.01</option><option value="0.001">0.001</option></select></label></div>
+            <div class="window-footer"><span class="window-status" data-role="status" role="status" aria-live="polite"></span>
+            ${slot !== "heatmap" ? `<details class="growth-options window-details"><summary>Growth rate estimate</summary>
+              <div class="window-fields">
+              <label>Method<select id="${slot}-growth-method" name="growth-method" class="form-select"><option value="duration_weighted">Interval mean</option><option value="log_linear">Log-linear regression</option></select></label>
+              ${number("growth-start", "From (h)", config.growth_start ?? config.start)}${number("growth-end", "To (h)", config.growth_end ?? config.end)}</div></details>` : ""}
+            <details class="window-coverage window-details"><summary>Coverage notes</summary><ul class="window-notes" data-role="notes"></ul></details>
+            <details class="window-comparisons window-details d-none"><summary>Comparisons</summary>
+              <div class="table-responsive"><table class="table table-sm"><thead><tr><th>Parameter</th><th>Clone</th><th>Control</th><th>n clone</th><th>n control</th><th>Difference</th><th>p</th><th>p adjusted</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+            </details></div>`;
         panel.querySelector('[name="stats"]').checked = config.stats_enabled;
         panel.querySelector('[name="alpha"]').value = String(config.alpha);
-        panel.querySelector('[name="alpha"]').disabled = !config.stats_enabled;
+        showStatsFields(panel);
         panel.querySelector('[name="test_method"]').value = config.test_method || "welch_holm";
         if (slot === "heatmap") {
             panel.querySelector('[name="phase"]').value = config.phase === "stat" ? "stat" : "exp";
@@ -903,7 +1049,7 @@ function setupWindowViews(views) {
         }
         panel.querySelectorAll("input, select").forEach(input => {
             input.addEventListener("change", () => {
-                if (["control", "stats", "alpha", "test_method"].includes(input.name)) {
+                if (["stats", "alpha", "test_method"].includes(input.name)) {
                     for (const other of document.querySelectorAll(`.window-controls [name="${input.name}"]`)) {
                         if (input.type === "checkbox") other.checked = input.checked;
                         else other.value = input.value;
@@ -915,9 +1061,20 @@ function setupWindowViews(views) {
             });
             if (input.type === "number") input.addEventListener("input", () => scheduleWindowUpdate(slot, 350));
         });
-        panel.querySelector('[data-action="recalculate"]').onclick = () => scheduleWindowUpdate(slot);
         applyWindowView(slot, views[slot]);
     }
+}
+
+/** The test and α only matter while comparisons are on. */
+function showStatsFields(panel) {
+    const enabled = panel.querySelector('[name="stats"]').checked;
+    panel.querySelectorAll('[data-role="stats-field"]').forEach(field => field.classList.toggle("d-none", !enabled));
+}
+
+function setWindowStatus(slot, text, isError = false) {
+    const status = document.querySelector(`#window-controls-${slot} [data-role="status"]`);
+    status.textContent = text;
+    status.classList.toggle("is-error", isError);
 }
 
 function scheduleWindowUpdate(slot, delay = 0) {
@@ -927,8 +1084,8 @@ function scheduleWindowUpdate(slot, delay = 0) {
         dirtyWindowViews.add(viewSlot);
         document.getElementById(WINDOW_GALLERIES[viewSlot]).classList.add("view-stale");
         const panel = document.getElementById(`window-controls-${viewSlot}`);
-        panel.querySelector('[data-role="status"]').textContent = "Updating figures…";
-        panel.querySelector('[name="alpha"]').disabled = !panel.querySelector('[name="stats"]').checked;
+        setWindowStatus(viewSlot, "Updating…");
+        showStatsFields(panel);
     }
     const version = comparisonTask.version, session = windowSession;
     comparisonTask.timer = setTimeout(() => {
@@ -937,7 +1094,7 @@ function scheduleWindowUpdate(slot, delay = 0) {
             try {
                 const panel = document.getElementById(`window-controls-${slot}`);
                 const settings = {stats_enabled: panel.querySelector('[name="stats"]').checked,
-                    control: panel.querySelector('[name="control"]').value,
+                    control: document.getElementById("analysis-control").value,
                     alpha: Number(panel.querySelector('[name="alpha"]').value),
                     test_method: panel.querySelector('[name="test_method"]').value,
                     ivcd_basis: document.getElementById("ivcd-basis").value};
@@ -948,12 +1105,12 @@ function scheduleWindowUpdate(slot, delay = 0) {
                     const rawEnd = controls.querySelector('[name="end"]').value;
                     const start = Number(rawStart), end = Number(rawEnd);
                     if (!rawStart || !rawEnd || !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= end) {
-                        throw new Error(`The ${phase === "exp" ? "exponential" : "stationary"} window requires 0 ≤ start < end, in hours`);
+                        throw new Error(`the ${phase === "exp" ? "exponential" : "stationary"} window needs 0 ≤ from < to, in hours.`);
                     }
                     const growthMethod = controls.querySelector('[name="growth-method"]').value;
                     const growthStart = growthMethod === "log_linear" ? controls.querySelector('[name="growth-start"]').value.trim() : String(start);
                     const growthEnd = growthMethod === "log_linear" ? controls.querySelector('[name="growth-end"]').value.trim() : String(end);
-                    if (!growthStart || !growthEnd) throw new Error("Enter both growth window limits.");
+                    if (!growthStart || !growthEnd) throw new Error("enter both growth window limits.");
                     windows[phase] = {start, end, growth_method: growthMethod, growth_start: Number(growthStart), growth_end: Number(growthEnd)};
                 }
                 windows.heatmap = {phase: document.querySelector('#window-controls-heatmap [name="phase"]').value,
@@ -967,8 +1124,7 @@ function scheduleWindowUpdate(slot, delay = 0) {
             } catch (error) {
                 if (session === windowSession && version === comparisonTask.version) {
                     for (const viewSlot of Object.keys(WINDOW_GALLERIES)) {
-                        document.querySelector(`#window-controls-${viewSlot} [data-role="status"]`).textContent =
-                            `Update failed: ${error.message}. Previous results shown.`;
+                        setWindowStatus(viewSlot, `Not updated: ${error.message}`, true);
                     }
                 }
             }
@@ -994,7 +1150,7 @@ function applyComparisonViews(response) {
     if (changed || paletteChanged) renderColorPickers(response.clones, response.palette);
     if (changed) {
         const rank = clone => response.clones.indexOf(clone);
-        for (const select of document.querySelectorAll('.window-controls [name="control"], #multi-clone')) {
+        for (const select of document.querySelectorAll('#analysis-control, #multi-clone')) {
             const selected = select.value;
             const options = [...select.options].sort((a, b) => rank(a.value) - rank(b.value));
             select.replaceChildren(...options);
@@ -1020,8 +1176,7 @@ function applyWindowView(slot, view) {
     if (slot === "exp") results.summary_csv = view.summary_csv;
     const panel = document.getElementById(`window-controls-${slot}`);
     const config = view.config;
-    panel.querySelector('[data-role="status"]').textContent =
-        `${config.phase === "both" ? "Both phases" : `${config.start} to ${config.end} h`} · ${config.stats_enabled ? `${config.test} · α=${config.alpha}` : "Statistics off"}`;
+    setWindowStatus(slot, `${config.phase === "both" ? "Both phases" : `${config.start} to ${config.end} h`} · ${config.stats_enabled ? `${config.test} · α=${config.alpha}` : "no statistical test"}`);
     const output = panel.querySelector('[data-role="window"]');
     if (output) output.textContent = config.phase === "both"
         ? `${config.exp_window.start} to ${config.exp_window.end} h / ${config.stat_window.start} to ${config.stat_window.end} h`
@@ -1055,7 +1210,7 @@ function applyWindowView(slot, view) {
 }
 
 function assertWindowViewsCurrent() {
-    if (dirtyWindowViews.size) throw new Error("Check the phase windows before exporting or changing colors.");
+    if (dirtyWindowViews.size) throw new Error("Phase windows are updating or invalid. Check them and try again.");
 }
 
 // ── ZIP download ───────────────────────────────────────────────────────────────
@@ -1063,6 +1218,7 @@ async function downloadZip() {
     if (!results) return;
 
     const btn = document.getElementById("btn-download");
+    const label = btn.innerHTML;
     btn.disabled = true;
 
     try {
@@ -1108,11 +1264,11 @@ async function downloadZip() {
         saveAs(blob, "clonalyzer_results.zip");
 
     } catch (err) {
-        alert("Error generating ZIP: " + err.message);
+        notify("ZIP not created: " + err.message, "error");
         console.error(err);
     } finally {
         btn.disabled    = false;
-        btn.textContent = "Download ZIP";
+        btn.innerHTML = label;
     }
 }
 
@@ -1158,72 +1314,64 @@ async function logoDataUrl(size = 80) {
 }
 
 const PDF_GROUPS = [
-    { key: "scatter",      label: "Scatter (per-replicate values)",  icon: "scatter_plot" },
-    { key: "lines",        label: "Time trends (mean ± SD)",        icon: "show_chart"   },
-    { key: "bars",         label: "Exponential phase summary",       icon: "bar_chart"    },
-    { key: "stationary",   label: "Stationary phase summary",        icon: "bar_chart"    },
-    { key: "heatmap",      label: "Heatmap",                         icon: "grid_on"      },
-    { key: "correlations", label: "Correlations",                    icon: "hub"          },
+    { key: "lines",        label: "Mean ± SD" },
+    { key: "scatter",      label: "Replicates" },
+    { key: "bars",         label: "Exponential phase" },
+    { key: "stationary",   label: "Stationary phase" },
+    { key: "heatmap",      label: "Heatmap" },
+    { key: "correlations", label: "Correlations" },
 ];
 
 function openPdfModal() {
     if (!results) return;
-    try { assertWindowViewsCurrent(); } catch (error) { alert(error.message); return; }
+    try { assertWindowViewsCurrent(); } catch (error) { notify(error.message, "error"); return; }
 
-    const listEl = document.getElementById("pdf-chart-list");
-    listEl.innerHTML = "";
-
-    for (const group of PDF_GROUPS) {
-        const plots = results.plots[group.key] || {};
-        const entries = Object.entries(plots).filter(([k]) => !k.startsWith("__section__"));
-        if (entries.length === 0) continue;
-
-        const groupEl = document.createElement("div");
-        groupEl.className = "pdf-chart-group";
-        groupEl.innerHTML = `<div class="pdf-chart-group-title">${group.label}</div>`;
-
-        for (const [fname] of entries) {
-            const id = `pdf-chk-${group.key}-${fname}`;
-            // Strip leading sort-prefix numbers (e.g. "00a_VCD" → "VCD")
-            const label = fname.replace(/^\d+[a-z]?_/, "").replace(/_/g, " ");
-            const item = document.createElement("label");
-            item.className = "pdf-chart-item";
-            item.innerHTML = `
-                <input type="checkbox" id="${id}"
-                       data-group="${group.key}" data-fname="${fname}" checked />
-                <span class="material-icons pdf-chart-icon">${group.icon}</span>
-                <span class="pdf-chart-label">${label}</span>`;
-            groupEl.appendChild(item);
-        }
-
-        listEl.appendChild(groupEl);
-    }
-
-    document.getElementById("pdf-modal").removeAttribute("hidden");
+    document.getElementById("pdf-chart-list").innerHTML = PDF_GROUPS.map(({key, label}) => {
+        const names = Object.keys(results.plots[key] || {}).filter(name => !name.startsWith("__section__"));
+        if (!names.length) return "";
+        return `<div class="pdf-chart-group">
+            <label class="pdf-chart-group-title"><input type="checkbox" data-toggle-group="${key}">${label}</label>
+            <div class="pdf-chart-items">${names.map(name => `<label class="pdf-chart-item">
+                <input type="checkbox" data-group="${key}" data-fname="${escapeHtml(name)}" checked>
+                ${escapeHtml(key === "heatmap" ? "Heatmap" : chartTitle(name))}</label>`).join("")}</div></div>`;
+    }).join("");
+    updatePdfSelection();
+    document.getElementById("pdf-modal").showModal();
 }
 
 function closePdfModal() {
-    document.getElementById("pdf-modal").setAttribute("hidden", "");
+    document.getElementById("pdf-modal").close();
+}
+
+function pdfCheckboxes(group) {
+    return [...document.querySelectorAll(`#pdf-chart-list input[data-group${group ? `="${group}"` : ""}]`)];
+}
+
+function updatePdfSelection() {
+    const boxes = pdfCheckboxes(), selected = boxes.filter(box => box.checked).length;
+    document.getElementById("pdf-count").textContent = `${selected} of ${boxes.length} charts`;
+    for (const id of ["btn-generate-pdf", "btn-generate-compact"]) document.getElementById(id).disabled = !selected;
+    document.querySelectorAll("#pdf-chart-list [data-toggle-group]").forEach(toggle => {
+        const group = pdfCheckboxes(toggle.dataset.toggleGroup), on = group.filter(box => box.checked).length;
+        toggle.checked = on === group.length;
+        toggle.indeterminate = on > 0 && on < group.length;
+    });
 }
 
 function pdfSelectAll() {
-    document.querySelectorAll('#pdf-chart-list input[type="checkbox"]')
-        .forEach(chk => { chk.checked = true; });
+    pdfCheckboxes().forEach(box => { box.checked = true; });
+    updatePdfSelection();
 }
 
 function pdfSelectNone() {
-    document.querySelectorAll('#pdf-chart-list input[type="checkbox"]')
-        .forEach(chk => { chk.checked = false; });
+    pdfCheckboxes().forEach(box => { box.checked = false; });
+    updatePdfSelection();
 }
 
 async function generatePdf() {
     const { jsPDF } = window.jspdf;
-    const checked = [...document.querySelectorAll('#pdf-chart-list input[type="checkbox"]:checked')];
-
-    if (checked.length === 0) {
-        alert("Select at least one chart.");
-        return;
-    }
+    const checked = pdfCheckboxes().filter(box => box.checked);
+    if (!checked.length) return;
 
     const btn = document.getElementById("btn-generate-pdf");
     btn.disabled = true;
@@ -1294,7 +1442,7 @@ async function generatePdf() {
             doc.addImage(logo, "PNG", mX, 5, hLogoMm, hLogoMm);
 
             const groupLabel = PDF_GROUPS.find(g => g.key === group)?.label ?? group;
-            const chartLabel = fname.replace(/^\d+[a-z]?_/, "").replace(/_/g, " ");
+            const chartLabel = chartTitle(fname);
             doc.setFontSize(8);
             doc.setTextColor(26, 115, 232);
             doc.text(groupLabel.toUpperCase(), mX + hLogoMm + 3, 8);
@@ -1319,22 +1467,18 @@ async function generatePdf() {
         closePdfModal();
 
     } catch (err) {
-        alert("Error generating PDF: " + err.message);
+        notify("PDF not created: " + err.message, "error");
         console.error(err);
     } finally {
         btn.disabled = false;
-        btn.innerHTML = `<span class="material-icons" style="font-size:18px;">picture_as_pdf</span> Full PDF`;
+        btn.textContent = "Full · 1 per page";
     }
 }
 
 async function generateCompactPdf() {
     const { jsPDF } = window.jspdf;
-    const checked = [...document.querySelectorAll('#pdf-chart-list input[type="checkbox"]:checked')];
-
-    if (checked.length === 0) {
-        alert("Select at least one chart.");
-        return;
-    }
+    const checked = pdfCheckboxes().filter(box => box.checked);
+    if (!checked.length) return;
 
     const btn = document.getElementById("btn-generate-compact");
     btn.disabled = true;
@@ -1369,7 +1513,7 @@ async function generateCompactPdf() {
             const fname = chk.dataset.fname;
             const spec  = results.plots[group]?.[fname];
             if (!spec) continue;
-            const label      = fname.replace(/^\d+[a-z]?_/, "").replace(/_/g, " ");
+            const label      = chartTitle(fname);
             const groupLabel = PDF_GROUPS.find(g => g.key === group)?.label ?? group;
             allCharts.push({ spec, label, groupLabel });
         }
@@ -1446,11 +1590,11 @@ async function generateCompactPdf() {
         closePdfModal();
 
     } catch (err) {
-        alert("Error generating the compact PDF: " + err.message);
+        notify("PDF not created: " + err.message, "error");
         console.error(err);
     } finally {
         btn.disabled = false;
-        btn.innerHTML = `<span class="material-icons" style="font-size:18px;">auto_stories</span> Compact PDF`;
+        btn.textContent = "Compact · 8 per page";
     }
 }
 
@@ -1464,6 +1608,7 @@ function analyzeAnother() {
     document.querySelectorAll(".js-plotly-plot").forEach(div => Plotly.purge(div));
     results = null;
     selectedFile = null;
+    fileInfo = null;
     elFileInput.value = "";
 
     // Reset drop zone to default (no-file) state
@@ -1472,21 +1617,18 @@ function analyzeAnother() {
     elDropZone.querySelector(".dz-filename").textContent = "";
     elDropZone.classList.remove("dz-ready");
 
-    // Return to the initial upload instruction.
-    elAnalyzeBtn.disabled = true;
-    elAnalyzeBtn.classList.remove("is-ready");
-    elAnalyzeHint.textContent = "Upload a CSV to continue.";
-    elAnalyzeHint.classList.remove("analyze-hint-ready");
+    hide(document.getElementById("file-summary"));
+    hide(document.getElementById("file-error"));
+    setAnalyzeReady(false, "Add a CSV to start");
+    updateModeAdvice();
+    updateCytometrySettings();
 
-    hide(elResultsSection);
-    hide(document.getElementById("clone-colors-section"));
     document.getElementById("btn-toggle-postfeed").classList.add("d-none");
     document.getElementById("batch-postfeed-warning")?.classList.add("d-none");
     postFeedVisible = true;
     document.getElementById("custom-corr-gallery").innerHTML = "";
     document.getElementById("multi-axis-gallery").innerHTML = "";
-    show(elUploadSection);
-    elUploadSection.scrollIntoView({ behavior: "smooth" });
+    showView("setup");
 }
 
 // ── Custom correlations ────────────────────────────────────────────────────────
@@ -1521,7 +1663,7 @@ async function generateCustomCorr() {
     if (!xcol || !ycol) return;
 
     btn.disabled    = true;
-    btn.textContent = "Generating…";
+    btn.textContent = "Adding…";
 
     try {
         pyodide.globals.set("_xcol", xcol);
@@ -1531,13 +1673,13 @@ async function generateCustomCorr() {
         );
         const spec = deepConvert(pyResult);
         if (spec) addCustomCorrPlot(xlabel, ylabel, spec);
-        else alert("Not enough data for this combination.");
+        else notify("Not enough data for this combination.", "error");
     } catch (err) {
-        alert("Error: " + err.message);
+        notify("Plot not created: " + err.message, "error");
         console.error(err);
     } finally {
         btn.disabled    = false;
-        btn.textContent = "Generate plot";
+        btn.textContent = "Add plot";
     }
 }
 
@@ -1546,23 +1688,20 @@ function addCustomCorrPlot(xlabel, ylabel, spec) {
     const id        = `cc-${Date.now()}`;
     const plotDivId = `plot-${id}`;
 
-    const div = document.createElement("div");
-    div.className = "col-12 col-lg-6 mb-4";
-    div.id = id;
-    div.innerHTML = `
-        <div class="card shadow-sm h-100">
-            <div class="card-header py-2 px-3 d-flex justify-content-between align-items-center">
-                <span class="small text-muted fw-semibold">${xlabel} vs ${ylabel}</span>
-                <button class="btn btn-sm btn-outline-danger py-0 px-2 lh-1"
-                        onclick="Plotly.purge('${plotDivId}'); document.getElementById('${id}').remove()"
-                        title="Remove">✕</button>
-            </div>
-            <div class="card-body p-1">
-                <div id="${plotDivId}" class="plotly-chart"></div>
-            </div>
-        </div>`;
-    gallery.prepend(div);
+    addPlotCard(gallery, id, "col-12 col-lg-6 mb-3", `${xlabel} vs ${ylabel}`, plotDivId, spec);
+}
 
+/** Add a user-built plot, newest first, with a button to remove it. */
+function addPlotCard(gallery, id, className, title, plotDivId, spec) {
+    const div = document.createElement("div");
+    div.className = className;
+    div.id = id;
+    div.innerHTML = `<div class="card h-100">
+        <div class="card-header"><h3>${escapeHtml(title)}</h3>
+            <button type="button" class="icon-btn" title="Remove" aria-label="Remove plot"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+        <div class="card-body"><div id="${plotDivId}" class="plotly-chart"${chartHeight(spec)}></div></div></div>`;
+    div.querySelector("button").addEventListener("click", () => { Plotly.purge(plotDivId); div.remove(); });
+    gallery.prepend(div);
     Plotly.newPlot(plotDivId, spec.traces, spec.layout, PLOTLY_CONFIG);
 }
 
@@ -1649,7 +1788,7 @@ async function generateMultiAxisPlot() {
 
     const uniqueCols = [...new Set(cols)];
     if (!clone || uniqueCols.length < 2) {
-        alert("Choose one clone and at least two different variables.");
+        notify("Choose at least two different variables.", "error");
         return;
     }
 
@@ -1660,7 +1799,7 @@ async function generateMultiAxisPlot() {
     ];
 
     btn.disabled = true;
-    btn.textContent = "Generating…";
+    btn.textContent = "Adding…";
 
     try {
         pyodide.globals.set("_multi_clone", clone);
@@ -1673,14 +1812,14 @@ async function generateMultiAxisPlot() {
         if (spec) {
             addMultiAxisPlot(clone, uniqueCols, spec);
         } else {
-            alert("Not enough data for this multi-axis combination.");
+            notify("Not enough data for this combination.", "error");
         }
     } catch (err) {
-        alert("Error: " + err.message);
+        notify("Plot not created: " + err.message, "error");
         console.error(err);
     } finally {
         btn.disabled = false;
-        btn.textContent = "Generate plot";
+        btn.textContent = "Add plot";
     }
 }
 
@@ -1690,45 +1829,15 @@ function addMultiAxisPlot(clone, cols, spec) {
     const plotDivId = `plot-${id}`;
     const cloneLabel = clone === "__all__" ? "All clones" : clone;
 
-    const div = document.createElement("div");
-    div.className = "col-12 mb-4";
-    div.id = id;
-    const card = document.createElement("div");
-    card.className = "card shadow-sm h-100";
-    const header = document.createElement("div");
-    header.className = "card-header py-2 px-3 d-flex justify-content-between align-items-center";
-    const title = document.createElement("span");
-    title.className = "small text-muted fw-semibold";
-    title.textContent = `${cloneLabel} · ${(spec.traces || []).map(t => t.name).join(" · ")}`;
-    const btn = document.createElement("button");
-    btn.className = "btn btn-sm btn-outline-danger py-0 px-2 lh-1";
-    btn.title = "Remove";
-    btn.textContent = "✕";
-    btn.addEventListener("click", () => {
-        Plotly.purge(plotDivId);
-        document.getElementById(id)?.remove();
-    });
-    header.append(title, btn);
-    const body = document.createElement("div");
-    body.className = "card-body p-1";
-    const plotDiv = document.createElement("div");
-    plotDiv.id = plotDivId;
-    plotDiv.className = "plotly-chart";
-    body.appendChild(plotDiv);
-    card.append(header, body);
-    div.appendChild(card);
-    gallery.prepend(div);
-
-    Plotly.newPlot(plotDivId, spec.traces, spec.layout, PLOTLY_CONFIG);
+    const title = `${cloneLabel} · ${(spec.traces || []).map(t => t.name).join(" · ")}`;
+    addPlotCard(gallery, id, "col-12 mb-3", title, plotDivId, spec);
 }
 
 // ── Post-feed visibility toggle ───────────────────────────────────────────────
 function togglePostFeed() {
     postFeedVisible = !postFeedVisible;
     const btn = document.getElementById("btn-toggle-postfeed");
-    btn.innerHTML = postFeedVisible
-        ? `<span class="material-icons" style="font-size:16px;vertical-align:middle;">visibility_off</span> Hide post-feed`
-        : `<span class="material-icons" style="font-size:16px;vertical-align:middle;">visibility</span> Show post-feed`;
+    btn.textContent = postFeedVisible ? "Hide post-feed" : "Show post-feed";
 
     document.querySelectorAll(".js-plotly-plot").forEach(div => {
         if (!div.data) return;
@@ -1762,7 +1871,25 @@ async function copyCitation(btn) {
 // ── Utilities ──────────────────────────────────────────────────────────────────
 function show(el) { el?.classList.remove("d-none"); }
 function hide(el) { el?.classList.add("d-none"); }
-function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+/** Non-blocking message. An open modal dialog makes the rest of the page inert, so it goes inside. */
+function notify(message, type = "info") {
+    const region = document.getElementById("toasts");
+    (document.querySelector("dialog[open]") || document.body).append(region);
+    const toast = document.createElement("div");
+    toast.className = `toast-msg${type === "error" ? " is-error" : ""}`;
+    const text = document.createElement("span");
+    text.textContent = message;
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "icon-btn";
+    close.setAttribute("aria-label", "Dismiss");
+    close.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>`;
+    close.addEventListener("click", () => toast.remove());
+    toast.append(text, close);
+    region.append(toast);
+    setTimeout(() => toast.remove(), 6000);
+}
 
 // ── MathJax re-render when Methods modal opens ─────────────────────────────────
 document.addEventListener("DOMContentLoaded", () => {
