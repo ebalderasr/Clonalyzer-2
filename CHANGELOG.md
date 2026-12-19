@@ -1,5 +1,21 @@
 # Registro de cambios
 
+## Sin publicar — distribución del software
+
+- Se retiraron los resultados de validación experimental, su documentación de
+  reproducción y el adaptador que dependía de un proyecto externo.
+- Se retiraron las capturas con mediciones y las referencias a proyectos
+  anteriores. La documentación describe el software de forma independiente.
+- Los colores iniciales se asignan por orden de entrada, sin identificadores
+  reservados. El control sigue siendo seleccionable y editable.
+- La etiqueta JSON del estimador integral pasa a `integral_balance`. Las fórmulas
+  y las columnas numéricas conservan su definición.
+- Se añadió `CITATION.cff`, una cita en el README y un enlace de descarga en la app.
+  No se declara DOI ni versión de lanzamiento sin una publicación correspondiente.
+- Se conservan las pruebas sintéticas, se documenta su alcance y se añaden
+  dependencias de desarrollo para ejecutarlas con pytest.
+- La limpieza afecta al árbol actual; no elimina versiones del historial Git.
+
 ## 2026-12-19 (correcciones)
 
 - Las notas y los ajustes exportados nombran el método de fase realmente usado. Con
@@ -16,7 +32,7 @@
 
 - **Pie de página como banda de identidad.** Sustituye la línea única anterior por
   cuatro bloques: la marca Clonalyzer 2 con lo que hace y con qué está construido,
-  columnas de documentación, proyecto y suite, y la autoría con rol y adscripción
+  columnas de documentación y proyecto, y la autoría con rol y adscripción
   (Emiliano Balderas Ramírez, bioingeniero, Instituto de Biotecnología, UNAM).
   Cierra con una línea de cita del software y la licencia MIT. Se adapta a tres
   columnas, dos y una según el ancho.
@@ -40,11 +56,6 @@
 ### Verificación
 
 - Las 70 pruebas pasan.
-- `scripts/verify_sfh.py` contra `cho-fedbatch-sfh` sin cambios: error máximo de
-  4.98e-07 en los 168 valores de fase, comparaciones de Tukey y heatmap mostrado
-  reproducidos. Ningún número cambió.
-- Flujo completo en Chromium con el CSV experimental: carga, modo lote alimentado,
-  análisis, pestañas y ventanas. Pie de página revisado a 1440, 900 y 420 px.
 
 ## 2026-12-19
 
@@ -61,11 +72,10 @@
 - **El selector está en los dos modos de cultivo, no solo en lote alimentado.** La
   diferencia entre los dos métodos no la causa la alimentación sino que la
   exposición celular por hora cambie entre intervalos, y eso ocurre en cualquier
-  cultivo que crezca. Medido sobre el juego de datos SFH, la discrepancia llega al
-  10.2 % en lote y al 16.4 % en lote alimentado.
+  cultivo que crezca.
 - Solo el método integral cierra el balance: tasa × exposición celular de la fase
-  devuelve el sustrato realmente consumido. Sobre el juego SFH el error de cierre
-  es de 0.000000 % con el integral y de hasta 7.56 % con el pesado por duración.
+  reconstruye el balance de entrada por construcción. Esto no demuestra
+  validez experimental de las mediciones.
 - µ y las derivadas de citometría se pesan por duración con los **dos** métodos.
   No son balances sobre una cantidad consumida, así que no tienen forma integral.
 - La columna `*_estimator` de los CSV dice qué método se usó en cada parámetro.
@@ -74,7 +84,7 @@
 
 ## 2026-12-18
 
-### Resúmenes integrales SFH y documentación del método
+### Resúmenes integrales y documentación del método
 
 - Las tasas q por fase ahora son la suma de balances dividida entre la integral
   celular de los mismos intervalos medidos, por cultivo independiente. Sustituyen
@@ -86,7 +96,7 @@
 - Los rendimientos de fase son cocientes de totales pareados con cambios firmados,
   no medias de cocientes. Exigen consumo neto positivo superior al umbral.
 - Se añadieron filtros configurables de consumo mínimo para rendimientos, con
-  valores iniciales SFH de 0.1 g/L de glucosa y 0.05 mM de glutamina. Se convierten
+  valores iniciales de 0.1 g/L de glucosa y 0.05 mM de glutamina. Se convierten
   y acumulan según volumen medio y número de intervalos; no filtran las tasas q.
   Se documentan como criterios conservadores, sin atribuirlos a una resolución
   universal del analizador ni a una propagación de incertidumbre.
@@ -95,8 +105,7 @@
   los resultados anteriores requieren reanalizar el archivo original.
 - El [método completo](docs/calculos.md), README, ayuda de la aplicación y guía de
   comparaciones describen las fórmulas y unidades. El flujo habitual usa mediciones
-  post-feed; su reconstrucción en SFH es una excepción del ejemplo y no una
-  función de Clonalyzer.
+  post-feed; la reconstrucción de valores ausentes no es una función de Clonalyzer.
 
 ### Carga y procesamiento
 
@@ -140,8 +149,8 @@
   y sus colores. Los cambios rápidos de control mantienen consistente el orden
   mostrado en el navegador.
 - Las barras, réplicas y asteriscos usan posiciones numéricas explícitas para evitar
-  que nombres como `3E8` deformen el eje. Se retiraron las tarjetas de resumen de
-  clonas, réplicas, tiempos y número de filas.
+  que etiquetas con formato de notación científica deformen el eje. Se retiraron
+  las tarjetas de resumen de clonas, réplicas, tiempos y número de filas.
 
 ### Heatmap, colores y personalización
 
@@ -173,29 +182,11 @@
 - Los archivos de interfaz usan una versión en su URL para renovar la caché al
   publicar cambios.
 
-### Validación realizada
+### Comprobaciones del software
 
-- 46 pruebas `unittest` y las cinco pruebas funcionales existentes aprobadas
-  tras adoptar los resúmenes integrales.
-- Comparación contra el cálculo SFH de referencia: siete parámetros por cada
-  uno de los doce cultivos en ambas fases y en la ventana mixta 0–288 h,
-  coincidentes con tolerancia numérica de 10⁻¹². Las 129 tasas de intervalo
-  se conservan; ambos rendimientos coinciden también en los ausentes por umbral.
-- Verificación en Chromium de los promedios estacionarios SFH, edición de mínimos
-  de consumo y conservación de estimadores/umbrales en CSV/JSON. El ZIP exportado
-  permite reconstruir el balance de glucosa desde q y la integral celular.
-- Sintaxis JavaScript y diferencias de Git verificadas.
-- Flujo completo comprobado en Chromium sobre la web publicada: CSV experimental,
-  ventanas, control compartido, orden de clonas, paletas y exportaciones PNG/PDF/ZIP.
-- Comprobación visual de celdas del heatmap, barras y marcas de significancia.
-- Verificación de citometría desactivada con columnas no numéricas, selección de
-  un canal y análisis con el selector plegado.
-- Comparación de inicio automático y manual a 72 h: misma cinética para el CSV
-  experimental. Validación de horas contradictorias y de ajustes ocultos en Batch.
-
-Los datos experimentales y los artefactos de prueba temporales no se incluyen
-en el repositorio. Las instrucciones reproducibles están en el [README](README.md#local-validation).
-Los métodos y límites se describen en la [guía de uso](docs/comparaciones.md).
+Las instrucciones actuales y el alcance de las pruebas sintéticas están en
+[software checks](docs/software-checks.md). Este registro no distribuye
+resultados de comparaciones contra conjuntos experimentales.
 
 ### Commits de implementación
 

@@ -1,6 +1,6 @@
 # Método de cálculo: intervalos y resúmenes integrales
 
-Clonalyzer aplica el método integral usado en SFH para resumir las tasas y los
+Clonalyzer aplica un estimador integral para resumir las tasas y los
 rendimientos de una ventana. El cálculo se hace primero por cultivo independiente
 (`Clone × Rep`); las barras muestran la media y DE muestral entre cultivos.
 El heatmap y las pruebas opcionales usan esos mismos valores por cultivo.
@@ -16,10 +16,8 @@ no permite rescatar el intervalo que termina en ella: se excluye entero.
 
 Clonalyzer usa las concentraciones que recibe. No calcula una concentración
 post-feed por dilución, no copia la anterior y no rellena una medición ausente.
-La estimación de valores post-feed en el conjunto **SFH es una excepción de ese
-ejemplo**, no un requisito ni una operación del programa. Si se cargan valores
-estimados, los resultados dependen de sus supuestos; el CSV actual no distingue
-automáticamente una estimación de una medición. La procedencia debe documentarse
+Si se cargan valores estimados, los resultados dependen de sus supuestos;
+el CSV actual no distingue automáticamente una estimación de una medición. La procedencia debe documentarse
 con el conjunto de datos.
 
 En la interfaz, el inicio de alimentación se detecta automáticamente desde la
@@ -78,7 +76,7 @@ de cantidad calculados entre sus extremos biológicos.
 
 Así se pueden mover las ventanas a través del primer alimento sin sumar g/L
 con g ni IVCD con ITVC. Si los volúmenes de un intervalo inicial difieren,
-el resumen utiliza explícitamente esta conversión de SFH y su ITVC; no supone
+el resumen utiliza explícitamente esta conversión y su ITVC; no supone
 que IVCD × Vmedio sea idéntico a ITVC.
 
 Para cada tasa y cultivo:
@@ -122,21 +120,18 @@ se condensa una ventana a partir de sus intervalos.
 | Tasas q | balance medido ÷ exposición celular de los mismos intervalos | promedio de las tasas de intervalo, pesado por duración |
 | Rendimientos | cociente de totales emparejados | promedio de los cocientes, pesado por duración |
 | µ y derivadas de citometría | pesado por duración | pesado por duración |
-| ¿Cierra el balance? | **sí**, 0.000000 % de error | no, hasta 7.56 % |
+| ¿Reconstruye el balance usado? | sí, por construcción, salvo redondeo numérico | no en general |
 
 La prueba que separa a los dos es directa: multiplicar la tasa de la fase por la
-exposición celular de la fase tiene que devolver el sustrato que el cultivo consumió
-de verdad. El método integral lo devuelve exacto por construcción. El pesado por
-duración no, porque pesa igual un intervalo de un día que uno de tres con el triple
-de células.
+exposición celular de la fase debe reconstruir el balance de entrada. El método
+integral cumple esa identidad por construcción. El ponderado por duración usa
+tiempo en lugar de exposición celular como peso y no la cumple en general.
 
 `duration_weighted` se conserva para repetir y comparar resultados de antes del 18 de
 diciembre de 2026, no porque sea equivalente. Si vas a publicar, usa el integral.
 
-**No es una opción de lote alimentado.** La diferencia aparece siempre que la
-exposición celular por hora cambia entre intervalos, que es lo que pasa en cualquier
-cultivo que crezca o decaiga. Medida sobre el juego de datos SFH llega al 10.2 % en
-modo lote y al 16.4 % en lote alimentado, así que el selector se ofrece en los dos.
+El selector se ofrece en ambos modos. La diferencia puede aparecer cuando la
+exposición celular por hora cambia entre intervalos.
 
 Cada parámetro de los CSV de resumen por fase viene acompañado de su `*_estimator`, que dice cuál de los dos
 se aplicó a ese parámetro. Es lo que permite comprobarlo después sin fiarse de la
@@ -159,7 +154,7 @@ solo los intervalos que consumen, ni solo los rendimientos de intervalo publicab
 En el periodo inicial de Fed-batch, Δcélulas usa `(X₂−X₁) × Vmedio`; después,
 `X₂V₂−X₁V₁`. En Batch usa `(X₂−X₁) × 1000`, en células/L.
 
-Los filtros iniciales de SFH, editables en **Rendimientos: consumo mínimo**, son:
+Los filtros iniciales, editables en **Yield screening limits**, son:
 
 | Denominador | Mínimo por intervalo equivalente |
 |---|---|
@@ -168,7 +163,7 @@ Los filtros iniciales de SFH, editables en **Rendimientos: consumo mínimo**, so
 
 Por intervalo, se exige consumo estrictamente mayor que el mínimo; en balance
 de cantidades se multiplica el mínimo por el volumen medio en L.
-Por fase se aplica la convención conservadora de SFH:
+Por fase se aplica este filtro conservador:
 
 `umbral_fase = mínimo × Npares × volumen_medio_de_la_ventana_en_L`
 
@@ -179,7 +174,7 @@ supera estrictamente el umbral, el rendimiento queda ausente.
 
 Estos mínimos **no son una resolución universal de YSI**, un límite de detección
 ni un cálculo de incertidumbre. Multiplicar por N es un filtro conservador del
-método SFH; no modela la covarianza de mediciones compartidas entre intervalos.
+programa; no modela la covarianza de mediciones compartidas entre intervalos.
 Adapta los valores a tu método analítico. Un mínimo cero elimina ese margen,
 pero sigue exigiendo consumo neto positivo. Las tasas q no se filtran por estos
 mínimos. Células/Glu mantiene únicamente su condición de producción neta positiva,
@@ -219,20 +214,7 @@ mostrar en Figure options. Esta elección no cambia la exposición usada por q.
 
 El heatmap inicial muestra cambios porcentuales contra el control en ambas fases.
 Z-score permanece disponible. Véanse la [guía de comparaciones](comparaciones.md)
-y la [verificación contra SFH](reproduccion-sfh.md).
+y las [comprobaciones con datos sintéticos](software-checks.md).
 
-Como comprobación de regresión del ejemplo SFH completo, usando las mismas
-ventanas 0–72 h y 96–288 h, las tasas por intervalo se mantienen y los resúmenes
-integrales coinciden con su cálculo de referencia. Las medias de los doce
-cultivos en la ventana estacionaria cambian así, en pmol/célula/día:
-
-| Tasa | Versión anterior: peso por horas | Actual: balance integral |
-|---|---|---|
-| qGlc | 0.749672 | 0.724589 |
-| qLac | −0.086111 | −0.078382 |
-
-La comparación numérica incluye μ, las cuatro tasas metabólicas y ambos
-rendimientos, convirtiendo Lac/Glc de g/g a mol/mol al contrastarlo con SFH.
-También se verificó una ventana mixta 0–288 h y se conservan los ausentes
-por consumo insuficiente. Esas ventanas son decisiones
-del ejemplo, no valores que deban aplicarse automáticamente a otros cultivos.
+`phase_estimator` identifica el resumen integral como `integral_balance` en los
+ajustes JSON. Esta etiqueta describe el algoritmo; no acredita validación experimental.

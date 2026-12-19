@@ -20,7 +20,8 @@ alimento se detecta desde `is_post_feed` por cultivo.
 
 El selector **Control** está encima de las figuras y también en las vistas de
 comparación. Se puede elegir cualquier clona, independientemente de su nombre.
-Al cargar datos se asigna inicialmente la primera clona. No se presupone WT.
+Al cargar datos se asigna inicialmente la primera clona. Ningún nombre tiene un
+significado especial. Los colores iniciales se asignan por orden de entrada.
 
 Al seleccionar otro control, aparece primero en barras y leyendas y recibe gris
 `#8f8d87`. Su color puede editarse después en **Figure options**, como el de
@@ -72,7 +73,6 @@ significancia, respectivamente. El CSV registra el método y la corrección.
 
 ## Heatmap porcentual
 
-Reproduce el formato de `cho-fedbatch-sfh/figuras/individuales/12_change_vs_wt`.
 Para cada fase y parámetro:
 
 `cambio (%) = 100 × (media de clona − media de control) / |media de control|`
@@ -84,8 +84,8 @@ Las fichas sobre cada columna usan los colores de clona.
 Una celda rayada no representa cero. Se deja ausente cuando falta el dato o la
 referencia no es estable: se requieren al menos dos cultivos y
 `|media del control| / DE > 2.48`. Un control constante y distinto de cero es válido.
-Ese umbral reproduce el filtro de SFH, definido para tres cultivos. Es un criterio
-de selección de la referencia, no una prueba general para cualquier tamaño muestral.
+Ese umbral es un criterio fijo de selección de la referencia, no una prueba
+estadística general ni un intervalo de confianza ajustado al tamaño muestral.
 La tabla exportada distingue referencia inestable y ausencia de datos de la clona.
 
 El mapa usa μ, qGlc, qLac, qGln, qGlu y Y Lac/Glc cuando están disponibles.
@@ -99,7 +99,7 @@ Una fila constante recibe cero. Con menos de dos clonas medidas, Z queda ausente
 
 **Figure options → Cell integral** permite mostrar la IVCD sobre intervalos
 biológicos o sobre los extremos de las muestras pre-feed medidas. La segunda
-opción permite reproducir la integral descriptiva de SFH. Ambas usan trapecios,
+opción muestra una integral descriptiva de los extremos medidos. Ambas usan trapecios,
 pero sus extremos difieren cuando una alimentación diluye la VCD.
 
 El CSV exporta ambas columnas. Esta opción cambia la figura de IVCD, no los
@@ -115,5 +115,5 @@ Los porcentajes se guardan en `windows/heatmap_percent_change.csv` y los Z en
 Una ventana inválida mantiene visibles los resultados anteriores y bloquea las
 exportaciones hasta corregirla. La actualización compartida es atómica.
 
-La [verificación contra SFH](reproduccion-sfh.md) documenta los ajustes y las
-comparaciones numéricas reproducibles.
+Las [comprobaciones con datos sintéticos](software-checks.md) describen cómo
+verificar el software sin conjuntos experimentales ni proyectos externos.

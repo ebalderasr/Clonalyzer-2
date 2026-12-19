@@ -34,11 +34,9 @@ C_GLC = 6.0
 C_GLN = 5.0
 C_LAC = 3.0
 
-# Visual reference: cho-fedbatch-sfh/scripts/estilo.py.
+# Default chart palette; colors are assigned by input order.
 PALETTE = ["#8f8d87", "#048f91", "#511992", "#b983fa",
            "#42627a", "#b46a43", "#7a8b48", "#b15b7a"]
-SFH_CLONE_COLORS = {"WT": "#8f8d87", "3E8": "#048f91",
-                    "2F2": "#511992", "4C3": "#b983fa"}
 PLOT_FONT = 'Times New Roman, Liberation Serif, Times, serif'
 CONTROL_COLOR = "#8f8d87"
 
@@ -64,7 +62,7 @@ D_PRODUCT = "delta_product_balance"
 D_CELLS = "delta_viable_cells_balance"
 D_CARBON = "delta_carbon_balance_pmol"
 DEFAULT_MIN_GLC = 0.1   # g/L; configurable screening limit, not instrument precision
-DEFAULT_MIN_GLN = 0.05  # mmol/L; same convention as the SFH analysis
+DEFAULT_MIN_GLN = 0.05  # mmol/L; configurable screening limit, not instrument precision
 
 PHASE_INTEGRAL = "integral"
 PHASE_DURATION = "duration_weighted"
@@ -320,13 +318,8 @@ CUSTOM_CORR_COLS = [
 # ── Helpers ────────────────────────────────────────────────────────────────────
 
 def _palette(clones):
-    """Keep the SFH clone identities even when a subset is loaded."""
-    named = {c: SFH_CLONE_COLORS[str(c).removeprefix("clona_")]
-             for c in clones if str(c).removeprefix("clona_") in SFH_CLONE_COLORS}
-    available = [color for color in PALETTE if color not in named.values()] or PALETTE
-    unnamed = [c for c in clones if c not in named]
-    named.update({c: available[i % len(available)] for i, c in enumerate(unnamed)})
-    return {c: named[c] for c in clones}
+    """Assign colors by input order, independently of identifier names."""
+    return {clone: PALETTE[i % len(PALETTE)] for i, clone in enumerate(clones)}
 
 
 def _control_palette(base, control, control_color=CONTROL_COLOR):
@@ -750,7 +743,7 @@ def _compute(df: pd.DataFrame, exp_start: float, exp_end: float,
             df.at[ic, QGLU_H]    = qguh
             df.at[ic, QGLU_D]    = qguh * H_PER_DAY
 
-            # Preserve the SFH phase balance independently of interval units.
+            # Preserve the phase balance independently of interval units.
             # In the initial batch period of fed-batch, ΔC × mean(V) converts
             # the concentration estimate to an equivalent amount; it does not
             # attribute the withdrawn sample to metabolism.
@@ -797,7 +790,7 @@ def _estimator_labels(phase_method):
     if phase_method == PHASE_DURATION:
         return {"phase_method": phase_method, "phase_estimator": "duration_weighted_interval_mean",
                 "yield_estimator": "duration_weighted_interval_mean"}
-    return {"phase_method": phase_method, "phase_estimator": "integral_balance_SFH",
+    return {"phase_method": phase_method, "phase_estimator": "integral_balance",
             "yield_estimator": "ratio_of_paired_totals"}
 
 
@@ -825,24 +818,20 @@ def _summarise_window(df, start, end, fluor_set=None, phase_method=None):
 
     Two methods, selected by the user:
 
-    • integral (default, SFH convention)
+    • integral (default)
         Each rate is its own measured balance over the matching cell exposure,
         and each yield is a ratio of paired totals. This is the only method
         that closes the balance: multiplying the phase rate by the phase cell
-        exposure returns the substrate actually consumed. On the SFH fed-batch
-        dataset the closure error is 0.000000 %.
+        exposure reconstructs the measured balance by construction.
 
     • duration_weighted (Clonalyzer up to December 2026)
         Every parameter is the mean of its interval values, weighted by
         interval duration. Simple and symmetric across parameters, but it
-        weights a one-day interval like a three-day one with three times the
-        cells, so it does not reproduce the consumed substrate. On the same
-        dataset the closure error reaches 7.56 %.
+        uses duration rather than cell exposure as its weight, so it does not
+        generally reconstruct the measured balance.
 
     The difference is not a fed-batch effect. It appears whenever cell exposure
-    per hour changes between intervals, which happens in any growing culture:
-    measured on the SFH data it reaches 10.2 % in batch mode and 16.4 % in
-    fed-batch mode. The selector is therefore offered in both modes.
+    per hour changes between intervals. The selector is offered in both modes.
 
     μ and the fluorescence derivatives are duration-weighted under BOTH
     methods. They are not balances over a consumed quantity, so there is no
@@ -903,7 +892,7 @@ def _summarise_window(df, start, end, fluor_set=None, phase_method=None):
                     valid = exposure_valid & np.isfinite(grp[numerator]) & np.isfinite(grp[denominator])
                     num = float(grp.loc[valid, numerator].sum()) if valid.any() else np.nan
                     den = float(grp.loc[valid, denominator].sum()) if valid.any() else np.nan
-                    # SFH convention: minimum × phase mean volume × number
+                    # Screening threshold: minimum × phase mean volume × number
                     # of paired intervals. This is a conservative screening
                     # rule, not an instrument uncertainty propagation model.
                     mean_volume = grp.loc[exposure_valid, THRESHOLD_VOLUME].mean()
@@ -1012,7 +1001,7 @@ def _add_measured_ivcd(df):
 
 
 def _style_plot(spec):
-    """Apply the SFH drawing style without changing data or axis ranges.
+    """Apply the shared drawing style without changing data or axis ranges.
 
     All builders share this function, including regenerated and custom plots.
     The returned specs also drive PNG, ZIP and PDF exports.
@@ -1810,7 +1799,7 @@ def _window_bars(summary, metrics, comparisons, config):
         layout["margin"]["t"] = 55
         layout["meta"] = {"window": config, "parameter": metric, "clone_axis": True}
         # Numeric centers keep significance labels and scientific-notation-like
-        # clone IDs (3E8, 001, ...) on the same finite axis as the bars.
+        # clone IDs (7E5, 001, ...) on the same finite axis as the bars.
         layout["xaxis"] = {"title": "Clona", "type": "linear", "tickmode": "array",
                            "tickvals": list(range(len(clones))), "ticktext": list(clones),
                            "range": [-.5, len(clones) - .5], "showgrid": False, "zeroline": False}
@@ -1907,7 +1896,7 @@ def _window_heatmap(summary, metrics, comparisons, config):
     phase = "Exponential" if config["phase"] == "exp" else "Stationary"
     subtitle = (f" · ● p {config['correction']} < {config['alpha']:g} vs {config['control']}" if config["stats_enabled"] else " · no statistics")
     # Explicit numeric cell centers avoid ambiguous scientific-notation-like
-    # clone IDs (e.g. 3E8) and preserve category positions on image exports.
+    # clone IDs (e.g. 7E5) and preserve category positions on image exports.
     x_positions, y_positions = list(range(len(clones))), list(range(len(labels)))
     spec = {"traces": [{"type": "heatmap", "x": x_positions, "y": y_positions, "z": z_rows,
                          "customdata": custom_rows, "text": [[f"{z:.2f}" if z is not None else "" for z in row] for row in z_rows],
@@ -2280,16 +2269,15 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
         for every parameter. It is kept so that earlier results can be
         reproduced and compared, not because it is equivalent.
 
-        On the SFH fed-batch dataset the balance closes to 0.000000 % under
-        'integral' and misses by up to 7.56 % under 'duration_weighted'.
-        The choice moves phase rates by up to 16 %.
+        The methods can differ whenever cell exposure per hour changes
+        between intervals, in either culture mode.
 
         Both methods duration-weight μ and the fluorescence derivatives, which
         are not balances over a consumed quantity.
 
     min_delta_glucose, min_delta_glutamine : float
         Nonnegative yield-denominator screening limits, in g/L and mmol/L.
-        Defaults 0.1 and 0.05 follow SFH; they are not instrument specifications.
+        Defaults are 0.1 and 0.05; they are not instrument specifications.
         Rates themselves are not filtered by these limits.
 
     Returns a dict with keys:

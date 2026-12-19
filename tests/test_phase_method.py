@@ -86,7 +86,7 @@ class PhaseMethodTests(unittest.TestCase):
     def test_notes_and_settings_name_the_method_used(self):
         text = dataset(densidad_decreciente())
         for method, estimator, present, absent in [
-            (c.PHASE_INTEGRAL, "integral_balance_SFH", "total balance / cell integral", "does not close"),
+            (c.PHASE_INTEGRAL, "integral_balance", "total balance / cell integral", "does not close"),
             (c.PHASE_DURATION, "duration_weighted_interval_mean", "does not close", "total balance / cell integral")]:
             with self.subTest(method=method):
                 result = c.run_analysis(text, use_volume=False, phase_method=method)

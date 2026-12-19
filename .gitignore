@@ -1,3 +1,12 @@
 __pycache__/
 *.pyc
 Demo_data/
+.venv/
+.pytest_cache/
+.claude/
+.agents/
+.codex/
+.aws/
+# Keep local measurements and generated analysis output out of source releases.
+/local-data/
+/analysis-output/

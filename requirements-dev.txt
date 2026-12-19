@@ -1,0 +1,5 @@
+# Native Python checks; the browser uses its bundled Pyodide packages.
+numpy
+pandas
+scipy
+pytest

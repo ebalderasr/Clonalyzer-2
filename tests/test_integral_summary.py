@@ -129,7 +129,7 @@ class IntegralSummaryTests(unittest.TestCase):
         self.assertEqual(result["info"]["yield_limits"]["min_delta_glucose_g_L"], .2)
         for view in result["window_views"].values():
             self.assertEqual(view["config"]["yield_limits"], result["info"]["yield_limits"])
-            self.assertEqual(view["config"]["phase_estimator"], "integral_balance_SFH")
+            self.assertEqual(view["config"]["phase_estimator"], "integral_balance")
         summary = pd.read_csv(io.StringIO(result["summary_csv"]))
         self.assertIn("qGlc_pmol_exp_cell_integral", summary)
         self.assertIn("Y_Glu_Gln_exp_denominator_threshold", summary)

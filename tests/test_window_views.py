@@ -90,14 +90,14 @@ class WindowViewTests(unittest.TestCase):
         self.assertTrue(all(r["family_size"] == 2 for r in bars["statistics"]))
 
     def test_heatmap_has_explicit_cell_coordinates_for_clone_ids_like_scientific_notation(self):
-        c._state["clones"] = ["2F2", "3E8", "WT"]
-        self.df["Clone"] = self.df.Clone.map({"C": "2F2", "A": "3E8", "B": "WT"})
+        c._state["clones"] = ["Sample-A", "7E5", "Reference"]
+        self.df["Clone"] = self.df.Clone.map({"C": "Sample-A", "A": "7E5", "B": "Reference"})
         view = c.make_window_view(0, 24, kind="heatmap")
         spec = view["plots"]["Z_heatmap"]
         self.assertEqual(spec["traces"][0]["x"], [0, 1, 2])
-        self.assertEqual(spec["layout"]["xaxis"]["ticktext"], ["2F2", "3E8", "WT"])
+        self.assertEqual(spec["layout"]["xaxis"]["ticktext"], ["Sample-A", "7E5", "Reference"])
         self.assertEqual(spec["layout"]["xaxis"]["range"], [-.5, 2.5])
-        self.assertEqual(spec["traces"][0]["customdata"][0][1][4], "3E8")
+        self.assertEqual(spec["traces"][0]["customdata"][0][1][4], "7E5")
 
     def test_missing_data_zero_variance_and_single_clone_are_not_significant(self):
         self.df.loc[self.df.Clone == "C", c.MU] = 1
@@ -197,14 +197,14 @@ class WindowViewTests(unittest.TestCase):
         self.assertEqual(first["traces"][0]["meta"]["clone"], "B")
 
     def test_significance_marks_and_replicates_share_finite_numeric_bar_positions(self):
-        c._state["clones"] = ["2F2", "3E8", "WT"]
+        c._state["clones"] = ["Sample-A", "7E5", "Reference"]
         c._state["pal"] = c._palette(c._state["clones"])
-        self.df["Clone"] = self.df.Clone.map({"C": "2F2", "A": "3E8", "B": "WT"})
-        view = c.make_window_view(0, 24, stats_enabled=True, control="WT")
+        self.df["Clone"] = self.df.Clone.map({"C": "Sample-A", "A": "7E5", "B": "Reference"})
+        view = c.make_window_view(0, 24, stats_enabled=True, control="Reference")
         spec = view["plots"]["09_qGlc_Exp"]
         axis = spec["layout"]["xaxis"]
         self.assertEqual(axis["range"], [-.5, 2.5])
-        self.assertEqual(axis["ticktext"], ["WT", "2F2", "3E8"])
+        self.assertEqual(axis["ticktext"], ["Reference", "Sample-A", "7E5"])
         self.assertEqual(spec["layout"]["barmode"], "overlay")
         marks = [a for a in spec["layout"]["annotations"] if a.get("xref") == "x"]
         self.assertTrue(any(a["x"] == 2 for a in marks))
@@ -247,9 +247,9 @@ class WindowViewTests(unittest.TestCase):
         result = c.run_analysis(
             "t_hr,Clone,Rep,VCD,Glc_g_L\n"
             "0,A,1,1000000,5\n24,A,1,2000000,4\n"
-            "0,WT,1,1000000,5\n24,WT,1,2000000,3\n",
+            "0,Reference,1,1000000,5\n24,Reference,1,2000000,3\n",
             use_volume=False, fluor_channels="")
-        self.assertEqual(result["info"]["clones"], ["A", "WT"])
+        self.assertEqual(result["info"]["clones"], ["A", "Reference"])
         self.assertEqual(result["info"]["palette"]["A"], c.CONTROL_COLOR)
         for view in result["window_views"].values():
             self.assertEqual(view["config"]["control"], "A")

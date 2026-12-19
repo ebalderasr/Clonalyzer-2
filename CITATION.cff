@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata below and record the exact commit or release used."
+type: software
+title: "Clonalyzer 2: browser-based kinetics analysis for CHO cell culture"
+authors:
+  - family-names: "Balderas Ramírez"
+    given-names: "Emiliano"
+repository-code: "https://github.com/ebalderasr/Clonalyzer-2"
+url: "https://ebalderasr.github.io/Clonalyzer-2/"
+license: MIT
+abstract: >-
+  Browser-based software for calculating interval kinetics, phase summaries
+  and interactive charts from user-supplied cell culture measurements.
+  Input files are processed locally through Pyodide.

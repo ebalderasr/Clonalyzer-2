@@ -13,12 +13,11 @@
 
   <!-- Link preview -->
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="HostCell Lab Suite" />
+  <meta property="og:site_name" content="Clonalyzer 2" />
   <meta property="og:title" content="Clonalyzer 2 · CHO culture kinetics" />
   <meta property="og:description" content="Drop one CSV and get specific rates, metabolic yields, cell integrals and clone comparison for CHO batch and fed-batch cultures. Runs entirely in your browser." />
   <meta property="og:url" content="https://ebalderasr.github.io/Clonalyzer-2/" />
-  <meta property="og:image" content="https://ebalderasr.github.io/Clonalyzer-2/Fig/F1.png" />
-  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:card" content="summary" />
 
   <!-- Bootstrap 5 (CSS for modal + tabs JS) -->
   <link rel="stylesheet"
@@ -40,7 +39,7 @@
   <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
-  <link rel="stylesheet" href="style.css?v=20261219-estimator" />
+  <link rel="stylesheet" href="style.css?v=20261219-software" />
 </head>
 
 <body>
@@ -66,9 +65,6 @@
       <button class="btn-md-text" data-bs-toggle="modal" data-bs-target="#methodsModal">
         Methods
       </button>
-      <a class="hc-suite-pill" href="https://www.hostcell.app" target="_blank" rel="noopener noreferrer">
-        <span class="hc-suite-label">HostCell Lab Suite</span>
-      </a>
     </div>
   </header>
 
@@ -236,28 +232,26 @@
                   <td class="csv-td-opt">Bodipy_mean</td><td class="csv-td-opt">Bodipy_std</td>
                   <td class="csv-td-opt">CellROX_mean</td><td class="csv-td-opt">CellROX_std</td>
                 </tr>
-                <!-- Rows 3+: numeric data -->
+                <!-- Synthetic inputs illustrating the required columns only. -->
                 <tr class="csv-tr-data">
                   <td class="csv-td-rownum">3</td>
-                  <td>0</td><td>CHO-K1</td><td>1</td><td>FALSE</td>
-                  <td>5.0E5</td><td>1.0E4</td><td>98.2</td><td>0</td>
-                  <td>4.50</td><td>0.20</td><td>4.0</td><td>0.5</td>
-                  <td>285</td><td>7.15</td><td>50</td><td>6</td><td>50</td>
-                  <td class="csv-td-opt">1250</td><td class="csv-td-opt">120</td>
-                  <td class="csv-td-opt">3400</td><td class="csv-td-opt">280</td>
-                  <td class="csv-td-opt">890</td><td class="csv-td-opt">95</td>
-                  <td class="csv-td-opt">210</td><td class="csv-td-opt">45</td>
+                  <td>0</td><td>Sample-A</td><td>1</td><td>FALSE</td>
+                  <td>1000000</td><td></td><td></td><td></td>
+                  <td></td><td></td><td></td><td></td>
+                  <td></td><td></td><td></td><td></td>
+                  <td></td><td class="csv-td-opt"></td><td class="csv-td-opt"></td><td class="csv-td-opt"></td>
+                  <td class="csv-td-opt"></td><td class="csv-td-opt"></td><td class="csv-td-opt"></td><td class="csv-td-opt"></td>
+                  <td class="csv-td-opt"></td>
                 </tr>
                 <tr class="csv-tr-data">
                   <td class="csv-td-rownum">4</td>
-                  <td>24</td><td>CHO-K1</td><td>1</td><td>TRUE</td>
-                  <td>2.1E6</td><td>5.0E4</td><td>97.1</td><td>25</td>
-                  <td>3.20</td><td>0.85</td><td>3.1</td><td>1.2</td>
-                  <td>290</td><td>7.20</td><td>45</td><td>7</td><td>55</td>
-                  <td class="csv-td-opt">3400</td><td class="csv-td-opt">280</td>
-                  <td class="csv-td-opt">5200</td><td class="csv-td-opt">410</td>
-                  <td class="csv-td-opt">1450</td><td class="csv-td-opt">130</td>
-                  <td class="csv-td-opt">380</td><td class="csv-td-opt">62</td>
+                  <td>24</td><td>Sample-A</td><td>1</td><td>FALSE</td>
+                  <td>2000000</td><td></td><td></td><td></td>
+                  <td></td><td></td><td></td><td></td>
+                  <td></td><td></td><td></td><td></td>
+                  <td></td><td class="csv-td-opt"></td><td class="csv-td-opt"></td><td class="csv-td-opt"></td>
+                  <td class="csv-td-opt"></td><td class="csv-td-opt"></td><td class="csv-td-opt"></td><td class="csv-td-opt"></td>
+                  <td class="csv-td-opt"></td>
                 </tr>
                 <tr class="csv-tr-more">
                   <td class="csv-td-rownum">⋮</td>
@@ -278,6 +272,7 @@
           <div class="csv-footnotes">
             <span><strong>Row 1:</strong> descriptive labels: any text, ignored by the analyzer.</span>
             <span><strong>Header:</strong> exact column names (case-sensitive), in row 1 or 2.</span>
+            <span><strong>Example:</strong> synthetic inputs for format illustration; no experimental measurements.</span>
             <span><strong>Data:</strong> one row per sample. One pre/post pair per clone, replicate and time is allowed.</span>
           </div>
 
@@ -341,12 +336,7 @@
         <p class="small text-muted">Use measured post-feed concentrations after mixing the culture.</p>
       </div>
 
-      <!-- Cómo se condensa una fase a partir de sus intervalos. Va fuera de
-           fedbatch-settings a propósito: la diferencia entre los dos métodos no
-           la causa la alimentación, sino que la exposición celular por hora
-           cambie entre intervalos, y eso ocurre en cualquier cultivo que crezca.
-           Medido sobre el juego SFH llega al 10.2 % en lote y al 16.4 % en lote
-           alimentado, así que el selector hace falta en los dos modos. -->
+      <!-- Phase estimators apply to both culture modes. -->
       <div id="phase-method-settings" class="settings-group">
         <div class="settings-group-title">Phase rates</div>
         <p class="settings-group-context">How a phase is condensed from its intervals. Applies to both culture modes.</p>
@@ -797,7 +787,7 @@
             <li><button type="button" class="hc-footer-link-btn" data-bs-toggle="modal" data-bs-target="#methodsModal">How it calculates</button></li>
             <li><a href="docs/calculos.md" target="_blank" rel="noopener">Calculation reference</a></li>
             <li><a href="docs/comparaciones.md" target="_blank" rel="noopener">Comparing clones</a></li>
-            <li><a href="docs/reproduccion-sfh.md" target="_blank" rel="noopener">Validation dataset</a></li>
+            <li><a href="docs/software-checks.md" target="_blank" rel="noopener">Software checks</a></li>
           </ul>
         </div>
         <div class="hc-footer-col">
@@ -807,14 +797,6 @@
             <li><a href="https://github.com/ebalderasr/Clonalyzer-2/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Changelog</a></li>
             <li><a href="https://github.com/ebalderasr/Clonalyzer-2/issues" target="_blank" rel="noopener noreferrer">Report an issue</a></li>
             <li><a href="https://github.com/ebalderasr/Clonalyzer-2/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a></li>
-          </ul>
-        </div>
-        <div class="hc-footer-col">
-          <h2 class="hc-footer-col-title">Lab suite</h2>
-          <ul>
-            <li><a href="https://www.hostcell.app" target="_blank" rel="noopener noreferrer">HostCell Lab Suite</a></li>
-            <li><a href="https://github.com/ebalderasr/CellSplit" target="_blank" rel="noopener noreferrer">CellSplit</a></li>
-            <li><a href="https://github.com/ebalderasr/CellBlock" target="_blank" rel="noopener noreferrer">CellBlock</a></li>
           </ul>
         </div>
       </nav>
@@ -836,7 +818,8 @@
       <details class="hc-cite">
         <summary class="hc-cite-btn">How to cite</summary>
         <div class="hc-cite-panel">
-          <p class="hc-cite-text" id="cite-text">Balderas Ramírez, E. <em>Clonalyzer 2: browser-based kinetics analysis for CHO cell culture.</em> github.com/ebalderasr/Clonalyzer-2</p>
+          <p class="hc-cite-text" id="cite-text">Balderas Ramírez, E. <em>Clonalyzer 2: browser-based kinetics analysis for CHO cell culture</em> [Computer software]. https://github.com/ebalderasr/Clonalyzer-2</p>
+          <a class="hc-footer-link-btn" href="CITATION.cff" download>Download citation metadata</a>
           <button type="button" class="hc-cite-copy" onclick="copyCitation(this)">Copy citation</button>
         </div>
       </details>
@@ -1051,7 +1034,7 @@
           </div>
           <p>Computed only when net substrate consumption exceeds the configurable screening limit:
             initially 0.1 g/L for glucose and 0.05 mM for glutamine per interval.
-            These are SFH defaults, not instrument precision specifications. Rates q remain available.</p>
+            These are configurable screening defaults, not instrument precision specifications. Rates q remain available.</p>
 
           <h6>4.3 Mass-balance calculations: fed-batch phase of Fed-batch</h6>
           <p>
@@ -1109,8 +1092,8 @@
             Negative net consumption never qualifies. Glucose-based cell yields use the glucose limit;
             cells/Glu still requires positive net glutamate production and has no analytical limit.</p>
           <p>Post-feed concentrations should be measured after mixing. Clonalyzer uses supplied values
-            and never reconstructs missing post-feed measurements. Estimated post-feed values in the
-            SFH example are a dataset-specific exception and must be interpreted with their assumptions.</p>
+            and never reconstructs missing post-feed measurements. Document the provenance and
+            assumptions of any estimated inputs alongside your data.</p>
 
           <h6>4.4 Fluorescence rates (optional)</h6>
           <div class="eq-block">
@@ -1268,6 +1251,6 @@
   <!-- Bootstrap JS -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <!-- App -->
-  <script src="app.js?v=20261219-estimator"></script>
+  <script src="app.js?v=20261219-software"></script>
 </body>
 </html>

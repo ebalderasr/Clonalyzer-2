@@ -66,9 +66,6 @@ code { color: inherit; font: .88em var(--font-mono); }
 .hc-header h1 { margin: 0; font: 600 30px/1 var(--font-serif); letter-spacing: -1.2px; }
 .brand-version { margin-left: 4px; vertical-align: super; font: 11px var(--font-sans); letter-spacing: 0; color: var(--md-primary); }
 .hc-tagline { margin: 0; padding-left: 22px; border-left: 1px solid var(--md-border); color: var(--md-text-secondary); font-size: 12px; }
-.hc-suite-pill { padding: 5px 0 5px 18px; border-left: 1px solid var(--md-border); text-decoration: none; }
-.hc-suite-label { color: var(--md-text-secondary); font-size: 12px; }
-.hc-suite-label::after { content: ' ↗'; margin-left: 8px; }
 .hc-header .btn-md-text { border: 0; background: none; color: var(--md-text); font-size: 12px; padding: 8px 12px; }
 .hc-header .btn-md-text:hover { color: var(--md-primary); }
 
@@ -326,7 +323,7 @@ button:disabled, .btn-analyze:disabled { background: #e7ebf0; border-color: tran
 .hc-footer-pitch { max-width: 42ch; margin: 0 0 16px; color: var(--md-text-secondary); font-size: 12px; line-height: 1.75; }
 .hc-footer-privacy { margin: 0 0 16px; font-size: 11px; line-height: 1.7; color: var(--md-text); }
 
-.hc-footer-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px; }
+.hc-footer-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px; }
 .hc-footer-col-title { margin: 0 0 14px; color: var(--md-text); font: 600 10px/1.6 var(--font-sans);
   text-transform: uppercase; letter-spacing: .14em; }
 .hc-footer-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
@@ -378,9 +375,6 @@ button:disabled, .btn-analyze:disabled { background: #e7ebf0; border-color: tran
   .hc-header { min-height: 68px; padding: 0 5%; }
   .hc-header h1 { font-size: 25px; }
   .hc-header-right { gap: 4px; }
-  .hc-suite-pill { padding-left: 12px; }
-  .hc-suite-label { font-size: 10px; }
-  .hc-suite-label::after { display: none; }
   .workspace-heading { align-items: start; padding-bottom: 25px; margin-bottom: 28px; }
   .workspace-heading h2 { font-size: 30px; }
   .workspace-note { display: none; }
