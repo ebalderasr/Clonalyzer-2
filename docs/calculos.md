@@ -109,6 +109,36 @@ glutamina y consumo de lactato: `6 ΔGlc_mol + 5 ΔGln_mol + 3 max(−ΔLac_mol,
 Se acumula ese balance por intervalo y se normaliza con su exposición válida.
 No representa todas las fuentes de carbono del medio.
 
+## Elegir cómo se resume una fase
+
+La opción **Tasas por fase** de la interfaz, o `phase_method` en la API, decide cómo
+se condensa una ventana a partir de sus intervalos.
+
+| | `integral` (por defecto) | `duration_weighted` |
+|---|---|---|
+| Tasas q | balance medido ÷ exposición celular de los mismos intervalos | promedio de las tasas de intervalo, pesado por duración |
+| Rendimientos | cociente de totales emparejados | promedio de los cocientes, pesado por duración |
+| µ y derivadas de citometría | pesado por duración | pesado por duración |
+| ¿Cierra el balance? | **sí**, 0.000000 % de error | no, hasta 7.56 % |
+
+La prueba que separa a los dos es directa: multiplicar la tasa de la fase por la
+exposición celular de la fase tiene que devolver el sustrato que el cultivo consumió
+de verdad. El método integral lo devuelve exacto por construcción. El pesado por
+duración no, porque pesa igual un intervalo de un día que uno de tres con el triple
+de células.
+
+`duration_weighted` se conserva para repetir y comparar resultados de antes del 18 de
+diciembre de 2026, no porque sea equivalente. Si vas a publicar, usa el integral.
+
+**No es una opción de lote alimentado.** La diferencia aparece siempre que la
+exposición celular por hora cambia entre intervalos, que es lo que pasa en cualquier
+cultivo que crezca o decaiga. Medida sobre el juego de datos SFH llega al 10.2 % en
+modo lote y al 16.4 % en lote alimentado, así que el selector se ofrece en los dos.
+
+Cada columna del CSV viene acompañada de su `*_estimator`, que dice cuál de los dos
+se aplicó a ese parámetro. Es lo que permite comprobarlo después sin fiarse de la
+memoria de quién corrió el análisis.
+
 ## Rendimientos y consumos pequeños
 
 Un rendimiento de fase es el **cociente de totales de los mismos intervalos**,

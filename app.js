@@ -415,12 +415,13 @@ async function handleFile(file) {
         pyodide.globals.set("_feed_start_hr",   feedStart);
         pyodide.globals.set("_volume_after_sampling", document.getElementById("volume-basis").value === "after");
         pyodide.globals.set("_use_volume",      useVolume);
+        pyodide.globals.set("_phase_method",    document.getElementById("phase-method").value);
         pyodide.globals.set("_fluor_channels",  fluorChannels);
         pyodide.globals.set("_min_delta_glucose", yieldLimits[0]);
         pyodide.globals.set("_min_delta_glutamine", yieldLimits[1]);
 
         const pyResult = await pyodide.runPythonAsync(
-            `run_analysis(_csv_text, progress_cb=_progress_cb, use_volume=_use_volume, fluor_channels=_fluor_channels, volume_after_sampling=_volume_after_sampling, feed_start_hr=_feed_start_hr, min_delta_glucose=_min_delta_glucose, min_delta_glutamine=_min_delta_glutamine)`
+            `run_analysis(_csv_text, progress_cb=_progress_cb, use_volume=_use_volume, fluor_channels=_fluor_channels, volume_after_sampling=_volume_after_sampling, feed_start_hr=_feed_start_hr, min_delta_glucose=_min_delta_glucose, min_delta_glutamine=_min_delta_glutamine, phase_method=_phase_method)`
         );
 
         results = deepConvert(pyResult);

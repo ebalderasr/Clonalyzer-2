@@ -1,5 +1,31 @@
 # Registro de cambios
 
+## 2026-12-19
+
+### Selector del método para resumir una fase
+
+- Nueva opción `phase_method` en `run_analysis` y en la interfaz, bajo **Tasas por
+  fase**, con dos valores:
+  - `integral` (por defecto, el de 2026-12-18): cada tasa es su propio balance
+    medido entre la exposición celular que le corresponde y cada rendimiento un
+    cociente de totales emparejados.
+  - `duration_weighted`: el promedio de los valores de intervalo pesado por su
+    duración, igual para todos los parámetros. Es como funcionaba Clonalyzer hasta
+    el 2026-12-18 y se conserva para repetir y comparar resultados anteriores.
+- **El selector está en los dos modos de cultivo, no solo en lote alimentado.** La
+  diferencia entre los dos métodos no la causa la alimentación sino que la
+  exposición celular por hora cambie entre intervalos, y eso ocurre en cualquier
+  cultivo que crezca. Medido sobre el juego de datos SFH, la discrepancia llega al
+  10.2 % en lote y al 16.4 % en lote alimentado.
+- Solo el método integral cierra el balance: tasa × exposición celular de la fase
+  devuelve el sustrato realmente consumido. Sobre el juego SFH el error de cierre
+  es de 0.000000 % con el integral y de hasta 7.56 % con el pesado por duración.
+- µ y las derivadas de citometría se pesan por duración con los **dos** métodos.
+  No son balances sobre una cantidad consumida, así que no tienen forma integral.
+- La columna `*_estimator` de los CSV dice qué método se usó en cada parámetro.
+- Un valor desconocido de `phase_method` se rechaza con un error, en vez de caer
+  en silencio al valor por defecto.
+
 ## 2026-12-18
 
 ### Resúmenes integrales SFH y documentación del método

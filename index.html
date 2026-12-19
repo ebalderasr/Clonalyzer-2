@@ -333,6 +333,33 @@
           El programa no calcula concentraciones post-feed a partir de la dilución.</p>
       </div>
 
+      <!-- Cómo se condensa una fase a partir de sus intervalos. Va fuera de
+           fedbatch-settings a propósito: la diferencia entre los dos métodos no
+           la causa la alimentación, sino que la exposición celular por hora
+           cambie entre intervalos, y eso ocurre en cualquier cultivo que crezca.
+           Medido sobre el juego SFH llega al 10.2 % en lote y al 16.4 % en lote
+           alimentado, así que el selector hace falta en los dos modos. -->
+      <div id="phase-method-settings" class="settings-group">
+        <div class="settings-group-title">Tasas por fase</div>
+        <label for="phase-method" class="small">Cómo se resume una fase</label>
+        <select id="phase-method" class="form-select form-select-sm">
+          <option value="integral" selected>Balance integral (recomendado)</option>
+          <option value="duration_weighted">Promedio pesado por duración (clásico)</option>
+        </select>
+        <p class="settings-group-context mt-2"><strong>Balance integral:</strong> cada tasa es
+          su propio balance medido entre la exposición celular que le corresponde, y cada
+          rendimiento un cociente de totales emparejados. Es el único que cierra el balance:
+          tasa × exposición celular devuelve el sustrato realmente consumido.</p>
+        <p class="settings-group-context"><strong>Promedio pesado por duración:</strong> cómo
+          funcionaba Clonalyzer hasta diciembre de 2026. Pesa igual un intervalo de un día que
+          uno de tres con el triple de células, así que no reproduce el sustrato consumido.
+          Se conserva para repetir y comparar resultados anteriores.</p>
+        <p class="settings-group-context">Sobre el juego de datos SFH el balance cierra al
+          0.000000 % con el integral y falla hasta un 7.56 % con el pesado. La elección mueve
+          las tasas de fase hasta un 16 %. µ y las derivadas de fluorescencia se pesan por
+          duración con los dos métodos, porque no son balances sobre una cantidad consumida.</p>
+      </div>
+
       <details id="yield-options" class="settings-group">
         <summary class="settings-group-title">Rendimientos: consumo mínimo</summary>
         <p class="settings-group-context mt-3">Filtros para evitar cocientes con consumo cercano a cero.

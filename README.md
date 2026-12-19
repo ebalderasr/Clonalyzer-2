@@ -184,8 +184,24 @@ Each metabolite uses only intervals with its balance measured and a positive cel
 integral. Batch uses concentration changes and E = 1000 × IVCD (cells·h/L).
 Fed-batch uses amounts and ITVC (cells·h), including its initial concentration
 period converted with the interval mean volume. K includes the unit conversions
-above. This replaces the former duration-weighted mean of interval q values.
-μ and fluorescence derivatives retain duration weighting.
+above. μ and fluorescence derivatives retain duration weighting.
+
+**You can choose the estimator.** *Phase rates* in the settings panel, or
+`phase_method` in the API, selects between `integral` (the default, described
+above) and `duration_weighted`, the mean of the interval values weighted by
+interval duration, which is how Clonalyzer worked up to December 2026. It is kept
+so earlier results can be reproduced and compared, not because it is equivalent.
+
+Only the integral method closes the balance: rate × phase cell exposure returns
+the substrate actually consumed. On the SFH dataset the closure error is
+0.000000 % for `integral` and up to 7.56 % for `duration_weighted`, and the choice
+moves phase rates by up to 16 %.
+
+The selector is offered in **both culture modes**, not only fed-batch. The two
+methods diverge whenever cell exposure per hour changes between intervals, which
+happens in any growing culture: on the SFH data the discrepancy reaches 10.2 % in
+batch mode and 16.4 % in fed-batch mode. Each `*_estimator` column records which
+method produced that parameter.
 
 Phase yields divide **paired product and substrate totals**, including signed
 changes; they never average interval yields. Lac/Glc remains g/g and Glu/Gln
