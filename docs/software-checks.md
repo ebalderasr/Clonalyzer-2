@@ -46,7 +46,10 @@ localmente y usa entradas sintéticas creadas para la prueba.
 
 ## Contenido distribuido
 
-El árbol actual distribuye código, documentación técnica y pruebas sintéticas.
+El árbol actual distribuye código, documentación técnica, pruebas sintéticas y
+un [ejemplo sintético](../examples/README.md) para el manual. Las capturas del
+manual muestran la app real calculando ese ejemplo; su reproducción y alcance
+están documentados en [screenshots](screenshots/README.md).
 No incluye conjuntos experimentales, tablas de resultados derivados ni capturas
 de mediciones experimentales. Los archivos de entrada de los usuarios se
 procesan en su navegador y no se guardan en este repositorio.

@@ -62,6 +62,7 @@ code { color: inherit; font: .88em var(--font-mono); }
 .hc-header-brand, .hc-header-right { display: flex; align-items: center; gap: 12px; }
 .hc-header-brand { min-width: 0; }
 .hc-logo { display: flex; color: var(--md-primary); flex-shrink: 0; }
+.hc-logo img { width: 42px; height: 42px; display: block; }
 .hc-title-line { display: flex; align-items: baseline; gap: 24px; }
 .hc-header h1 { margin: 0; font: 600 30px/1 var(--font-serif); letter-spacing: -1.2px; }
 .brand-version { margin-left: 4px; vertical-align: super; font: 11px var(--font-sans); letter-spacing: 0; color: var(--md-primary); }
@@ -318,6 +319,7 @@ button:disabled, .btn-analyze:disabled { background: #e7ebf0; border-color: tran
 
 .hc-footer-mark { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
 .hc-footer-mark-icon { display: flex; color: var(--md-primary); }
+.hc-footer-mark-icon img { width: 34px; height: 34px; display: block; }
 .hc-footer-wordmark { font: 600 20px/1 var(--font-serif); letter-spacing: -.5px; color: var(--md-text); }
 .hc-footer-wordmark-v { margin-left: 3px; vertical-align: super; font: 9px var(--font-sans); letter-spacing: 0; color: var(--md-primary); }
 .hc-footer-pitch { max-width: 42ch; margin: 0 0 16px; color: var(--md-text-secondary); font-size: 12px; line-height: 1.75; }
@@ -395,7 +397,7 @@ button:disabled, .btn-analyze:disabled { background: #e7ebf0; border-color: tran
   .hc-footer-author-card { border-left: 0; border-top: 1px solid var(--md-border); padding: 26px 0 0; }
 }
 @media (max-width: 390px) {
-  .hc-logo { display: none; }
+  .hc-logo img { width: 32px; height: 32px; }
   .culture-mode-selector { grid-template-columns: 1fr; }
   .summary-meta { font-size: 9px; }
 }

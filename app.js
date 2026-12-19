@@ -1137,30 +1137,23 @@ async function specToPng(spec, width = 900, height = 500) {
 
 // ── PDF report ────────────────────────────────────────────────────────────────
 
-/**
- * Render the Clonalyzer logo (⚗ on blue-tinted rounded square) into a
- * canvas and return a PNG data URL.  Reused across full and compact PDFs.
- */
-function logoDataUrl(size = 80) {
+let reportLogoPromise = null;
+
+/** Rasterize the shared SVG mark for full and compact PDF reports. */
+async function logoDataUrl(size = 80) {
+    if (!reportLogoPromise) {
+        const logo = new Image();
+        logo.src = "assets/brand/clonalyzer-mark.svg";
+        reportLogoPromise = logo.decode().then(() => logo).catch(error => {
+            reportLogoPromise = null;
+            throw new Error("Could not load the report logo: " + error.message);
+        });
+    }
+    const logo = await reportLogoPromise;
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = size;
     const ctx = canvas.getContext("2d");
-    const r = size * 0.26;
-    // Background
-    ctx.fillStyle = "#e8f0fe";
-    if (ctx.roundRect) {
-        ctx.beginPath(); ctx.roundRect(1, 1, size - 2, size - 2, r); ctx.fill();
-        ctx.strokeStyle = "#c5d9fb"; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.roundRect(1, 1, size - 2, size - 2, r); ctx.stroke();
-    } else {
-        ctx.fillRect(0, 0, size, size);
-    }
-    // Glyph
-    ctx.font = `${Math.round(size * 0.50)}px serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "#1a73e8";
-    ctx.fillText("⚗", size / 2, size / 2 + size * 0.02);
+    ctx.drawImage(logo, 0, 0, size, size);
     return canvas.toDataURL("image/png");
 }
 
@@ -1244,7 +1237,7 @@ async function generatePdf() {
         const imgW = W - 2 * mX;
         const imgH = imgW * (500 / 900);   // preserve 900:500 aspect ratio
 
-        const logo = logoDataUrl(120);
+        const logo = await logoDataUrl(240);
         const info = results?.info ?? {};
         const date = new Date().toLocaleDateString("en-GB", { dateStyle: "long" });
         const modeLabel = info.scenario === "variable_volume" ? "Fed-batch" : "Batch";
@@ -1363,7 +1356,7 @@ async function generateCompactPdf() {
         const chartH  = chartW / (900 / 500);                          // ≈ 54.42 mm
         const cellH   = labelH + chartH;                               // ≈ 58.42 mm
 
-        const logo = logoDataUrl(120);
+        const logo = await logoDataUrl(240);
         const info = results?.info ?? {};
         const cloneList  = (info.clones ?? []).join(", ") || "—";
         const modeLabel  = info.scenario === "variable_volume" ? "Fed-batch" : "Batch";

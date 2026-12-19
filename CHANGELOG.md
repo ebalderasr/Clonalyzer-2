@@ -1,5 +1,18 @@
 # Registro de cambios
 
+## Sin publicar — identidad visual y manual de producto
+
+- Se integró el símbolo aprobado de C y curvas como SVG compartido por cabecera,
+  pie de página, favicon y los dos formatos PDF. Se añadieron icono táctil y vista
+  previa de enlace. Los PDF esperan a que cargue el logo antes de generarse.
+- El README se reorganizó como manual de producto, con recorrido de carga,
+  análisis, ventanas, comparación, personalización y exportación.
+- Las capturas muestran la aplicación ejecutada en Chromium con Pyodide y un
+  CSV sintético generado de forma reproducible. No se incorporaron mediciones
+  experimentales ni resultados de proyectos anteriores.
+- Se documentó cómo reproducir el ejemplo, las capturas y las comprobaciones de
+  ZIP/PDF. Se retiraron capturas antiguas de pantallas de configuración.
+
 ## Sin publicar — distribución del software
 
 - Se retiraron los resultados de validación experimental, su documentación de
