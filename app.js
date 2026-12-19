@@ -483,14 +483,16 @@ async function handleFile(file) {
         pyResult.destroy();
         chartEdits.clear();
 
-        displayResults(results);
+        // Show the section first: Plotly needs a laid-out container to size charts.
         hide(elProcessSection);
         show(elResultsSection);
+        displayResults(results);
         elResultsSection.scrollIntoView({ behavior: "smooth" });
 
     } catch (err) {
         console.error(err);
         hide(elProcessSection);
+        hide(elResultsSection);
         show(elUploadSection);
         let error = document.getElementById("analysis-error");
         if (!error) {

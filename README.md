@@ -200,8 +200,8 @@ moves phase rates by up to 16 %.
 The selector is offered in **both culture modes**, not only fed-batch. The two
 methods diverge whenever cell exposure per hour changes between intervals, which
 happens in any growing culture: on the SFH data the discrepancy reaches 10.2 % in
-batch mode and 16.4 % in fed-batch mode. Each `*_estimator` column records which
-method produced that parameter.
+batch mode and 16.4 % in fed-batch mode. Each `*_estimator` column in the
+phase summary CSVs records which method produced that parameter.
 
 Phase yields divide **paired product and substrate totals**, including signed
 changes; they never average interval yields. Lac/Glc remains g/g and Glu/Gln

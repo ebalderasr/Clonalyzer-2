@@ -1,5 +1,15 @@
 # Registro de cambios
 
+## 2026-12-19 (correcciones)
+
+- Las notas y los ajustes exportados nombran el método de fase realmente usado. Con
+  `duration_weighted` seguían diciendo que se había usado el balance integral; las
+  tasas sí se calculaban con el método elegido. Se exporta además `phase_method`.
+- Con regresión log-lineal, las notas ya no dicen que µ se pondera por duración.
+- La interfaz aclara que `*_estimator` está en los CSV de resumen por fase.
+- Las gráficas se dibujan con su ancho final; antes aparecían cortadas a la derecha
+  por un instante, hasta que Plotly se ajustaba a la tarjeta.
+
 ## 2026-12-19
 
 ### Identidad del proyecto e interfaz en un solo idioma

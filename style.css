@@ -233,6 +233,9 @@ button:disabled, .btn-analyze:disabled { background: #e7ebf0; border-color: tran
 .nav-tabs .nav-link:hover { color: var(--md-primary); background: #eef3fc; }
 .nav-tabs .nav-link.active { color: var(--md-primary); background: transparent; border-bottom-color: var(--md-primary); font-weight: 600; }
 .nav-tabs .tab-icon { display: none; }
+/* Inactive tabs keep their width, so charts are drawn at their final size. */
+.tab-content { position: relative; }
+.tab-content > .tab-pane:not(.active) { display: block; position: absolute; top: 0; left: 0; right: 0; height: 0; overflow: hidden; visibility: hidden; }
 .plotly-chart { width: 100%; min-height: 350px; }
 .card { background: #fff; border: 1px solid var(--md-border); border-radius: 2px; box-shadow: none !important; overflow: hidden; }
 .card-header { display: flex; gap: 12px; align-items: baseline; background: #fff; border-bottom: 0; padding: 14px 18px 0 !important; font-size: 11px; letter-spacing: .01em; color: var(--md-text) !important; }

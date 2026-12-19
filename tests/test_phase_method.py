@@ -83,5 +83,31 @@ class PhaseMethodTests(unittest.TestCase):
             kinetics(densidad_decreciente(), use_volume=False, phase_method="promedio")
 
 
+    def test_notes_and_settings_name_the_method_used(self):
+        text = dataset(densidad_decreciente())
+        for method, estimator, present, absent in [
+            (c.PHASE_INTEGRAL, "integral_balance_SFH", "total balance / cell integral", "does not close"),
+            (c.PHASE_DURATION, "duration_weighted_interval_mean", "does not close", "total balance / cell integral")]:
+            with self.subTest(method=method):
+                result = c.run_analysis(text, use_volume=False, phase_method=method)
+                self.assertEqual(result["info"]["phase_method"], method)
+                self.assertEqual(result["info"]["phase_estimator"], estimator)
+                for slot, view in result["window_views"].items():
+                    self.assertEqual(view["config"]["phase_estimator"], estimator)
+                    if slot != "heatmap":  # the relative heatmap explains its own formula
+                        self.assertIn(present, view["notes"][0])
+                    self.assertNotIn(absent, " ".join(view["notes"]))
+                integral_warning = any("Integral phase" in w for w in result["info"]["warnings"])
+                self.assertEqual(integral_warning, method == c.PHASE_INTEGRAL)
+
+    def test_log_linear_notes_do_not_claim_weighted_growth(self):
+        for method in c.PHASE_METHODS:
+            with self.subTest(method=method):
+                c.run_analysis(dataset(densidad_decreciente()), use_volume=False, phase_method=method)
+                notes = c.make_window_view(0, 48, growth_method="log_linear")["notes"]
+                self.assertNotIn("μ and the cytometry", notes[0])
+                self.assertTrue(any(n.startswith("μ: regression") for n in notes))
+
+
 if __name__ == "__main__":
     unittest.main()

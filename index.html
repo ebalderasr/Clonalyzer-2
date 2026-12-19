@@ -40,7 +40,7 @@
   <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
-  <link rel="stylesheet" href="style.css?v=20261219-cta" />
+  <link rel="stylesheet" href="style.css?v=20261219-estimator" />
 </head>
 
 <body>
@@ -363,7 +363,7 @@
             happens in any growing culture &mdash; batch as well as fed-batch.</p>
           <p class="settings-group-context">&mu; and the cytometry derivatives are duration-weighted under
             both methods: they are not balances over a consumed quantity, so they have no integral form.</p>
-          <p class="settings-group-context">The <code>*_estimator</code> column of every exported CSV records
+          <p class="settings-group-context">The <code>*_estimator</code> columns of the phase summary CSVs record
             which method produced each parameter.</p>
           <a href="docs/calculos.md" target="_blank" rel="noopener" class="small">Calculation reference &#8599;</a>
         </details>
@@ -1149,7 +1149,8 @@
             metabolite measured. <em>P</em> contains intervals with both yield components measured.
             Yields include signed changes before checking positive net consumption against
             minimum × mean window volume × number of paired intervals (volume factor 1 in Batch).
-            They are never averages of interval yields. Missing coverage stays explicit in the CSV,
+            They are never averages of interval yields. This describes the default integral method;
+            the legacy option instead averages interval values weighted by duration. Missing coverage stays explicit in the CSV,
             alongside balances, integrals, denominator limits and estimator names.
             See <a href="docs/calculos.md" target="_blank" rel="noopener">the full calculation method</a>.</p>
 
@@ -1267,6 +1268,6 @@
   <!-- Bootstrap JS -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <!-- App -->
-  <script src="app.js?v=20261219-cta"></script>
+  <script src="app.js?v=20261219-estimator"></script>
 </body>
 </html>

@@ -138,7 +138,7 @@ exposición celular por hora cambia entre intervalos, que es lo que pasa en cual
 cultivo que crezca o decaiga. Medida sobre el juego de datos SFH llega al 10.2 % en
 modo lote y al 16.4 % en lote alimentado, así que el selector se ofrece en los dos.
 
-Cada columna del CSV viene acompañada de su `*_estimator`, que dice cuál de los dos
+Cada parámetro de los CSV de resumen por fase viene acompañado de su `*_estimator`, que dice cuál de los dos
 se aplicó a ese parámetro. Es lo que permite comprobarlo después sin fiarse de la
 memoria de quién corrió el análisis.
 

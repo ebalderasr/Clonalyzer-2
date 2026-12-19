@@ -792,6 +792,15 @@ def _compute(df: pd.DataFrame, exp_start: float, exp_end: float,
     return df
 
 
+def _estimator_labels(phase_method):
+    """Names exported with the results; they must describe the method used."""
+    if phase_method == PHASE_DURATION:
+        return {"phase_method": phase_method, "phase_estimator": "duration_weighted_interval_mean",
+                "yield_estimator": "duration_weighted_interval_mean"}
+    return {"phase_method": phase_method, "phase_estimator": "integral_balance_SFH",
+            "yield_estimator": "ratio_of_paired_totals"}
+
+
 def _yield_limits(glucose, glutamine):
     limits = tuple(float(v) for v in (glucose, glutamine))
     if any(not math.isfinite(v) or v < 0 for v in limits):
@@ -2044,11 +2053,12 @@ def make_window_view(start, end, phase="exp", stats_enabled=False, control=None,
     growth_end = end if growth_end is None else float(growth_end)
     if not (math.isfinite(growth_start) and math.isfinite(growth_end) and 0 <= growth_start < growth_end):
         raise ValueError("Growth window requires 0 ≤ start < end.")
+    phase_method = _state["df"].attrs.get("phase_method", DEFAULT_PHASE_METHOD)
     config = {"start": start, "end": end, "phase": phase, "stats_enabled": bool(stats_enabled),
               "control": control, "alpha": alpha, "kind": kind, "test": "ANOVA + Tukey HSD" if test_method == "anova_tukey" else "Welch two-sided",
               "test_method": test_method, "growth_method": growth_method, "growth_start": growth_start, "growth_end": growth_end,
               "correction": "Tukey HSD" if test_method == "anova_tukey" else "Holm", "family": "all displayed parameters and clones" if kind == "heatmap" else "clones within each parameter",
-              "phase_estimator": "integral_balance_SFH", "yield_estimator": "ratio_of_paired_totals",
+              **_estimator_labels(phase_method),
               "yield_limits": _state["df"].attrs.get("yield_limits", {})}
     summary = _summarise_window(_state["df"], start, end, _state.get("fluor_set"))
     if growth_method == "log_linear":
@@ -2057,15 +2067,23 @@ def make_window_view(start, end, phase="exp", stats_enabled=False, control=None,
                if m[0] in summary and summary[m[0]].notna().any()]
     comparisons = (_control_comparisons(summary, metrics, _state["clones"], control, alpha, kind, test_method)
                    if stats_enabled else [])
-    notes = ["One value per independent culture: q = total balance / cell integral over those same intervals; "
-             "yields = ratio of totals with both components measured. Mu and the cytometry derivatives "
-             "are weighted by hours. Bars show mean ± SD across cultures. "
-             "Complete intervals only; window edges are not interpolated and missing values are not filled in.",
-             "Yields require positive net consumption above the configured threshold, accumulated by "
-             "number of intervals and mean window volume. The CSV keeps the totals, thresholds and "
-             "available coverage even when the yield cannot be calculated."]
-    if growth_method == "log_linear":
-        notes[0] = notes[0].replace("μ and the cytometry derivatives are weighted by hours.", "The cytometry derivatives are weighted by hours.")
+    log_linear = growth_method == "log_linear"
+    complete = ("Bars show mean ± SD across cultures. Complete intervals only; window edges are not "
+                "interpolated and missing values are not filled in.")
+    if phase_method == PHASE_DURATION:
+        scope = "every parameter except μ" if log_linear else "every parameter"
+        notes = [f"One value per independent culture: {scope} is the mean of its interval values, "
+                 f"weighted by interval duration. This method does not close the mass balance. {complete}",
+                 "Interval yields require net consumption above the configured threshold in that interval. "
+                 "The CSV keeps the number of intervals and hours covered for each parameter."]
+    else:
+        weighted = ("The cytometry derivatives are" if log_linear else "μ and the cytometry derivatives are")
+        notes = ["One value per independent culture: q = total balance / cell integral over those same intervals; "
+                 f"yields = ratio of totals with both components measured. {weighted} weighted by hours. {complete}",
+                 "Yields require positive net consumption above the configured threshold, accumulated by "
+                 "number of intervals and mean window volume. The CSV keeps the totals, thresholds and "
+                 "available coverage even when the yield cannot be calculated."]
+    if log_linear:
         notes.append(f"μ: regression of ln(VCD) on pre-feed samples between {growth_start:g} and {growth_end:g} h. R² requires at least three points.")
     if not metrics:
         notes.append("No parameter can be calculated from complete intervals in this window.")
@@ -2374,12 +2392,16 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
     summary = _summarise(df_kin, fluor_set=fluor_set)
     if not df_kin["in_exp_window"].any():
         warnings.append("The exponential window contains no complete intervals; adjust start and end.")
-    warnings.append("Integral phase summaries: q = sum of balances / matching cell integral; "
-                    "yields = ratio of paired totals. μ and the cytometry derivatives keep their time "
-                    "weighting. The CSV includes totals, integrals, thresholds and coverage.")
+    if phase_method == PHASE_DURATION:
+        warnings.append("Duration-weighted phase summaries: each parameter is the mean of its interval values, "
+                        "weighted by interval duration. This method does not close the mass balance.")
+    else:
+        warnings.append("Integral phase summaries: q = sum of balances / matching cell integral; "
+                        "yields = ratio of paired totals. μ and the cytometry derivatives keep their time "
+                        "weighting. The CSV includes totals, integrals, thresholds and coverage.")
     limits = df_kin.attrs["yield_limits"]
     warnings.append(f"Yield consumption thresholds: glucose > {limits['min_delta_glucose_g_L']:g} g/L "
-                    f"and glutamine > {limits['min_delta_glutamine_mM']:g} mM per equivalent interval. "
+                    f"and glutamine > {limits['min_delta_glutamine_mM']:g} mM per {'interval' if phase_method == PHASE_DURATION else 'equivalent interval'}. "
                     "These are configurable filters, not analyzer resolution specifications. They do not filter q.")
 
     base_clones = df_kin["Clone"].unique().tolist()
@@ -2455,7 +2477,7 @@ def run_analysis(csv_text, exp_phase_start=0.0, exp_phase_end=96.0,
             "cytometry_requested": bool(enabled_fluor),
             "feed_start_source": "manual" if feed_start_hr is not None else "csv" if use_fedbatch_effective else "not_applicable",
             "feed_start_hr": feed_start_hr,
-            "phase_estimator": "integral_balance_SFH",
+            **_estimator_labels(phase_method),
             "yield_limits": limits,
             "requested_mode": requested_mode,
             "effective_mode": "fedbatch" if use_fedbatch_effective else "batch",
