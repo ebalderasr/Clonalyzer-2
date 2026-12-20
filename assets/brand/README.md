@@ -20,20 +20,21 @@ El SVG es la fuente de producción; la imagen conceptual se conserva como refere
 
 ## Firma HostCell (pie de página)
 
-[signature.css](signature.css) contiene el pie común para los programas de HostCell.
-Es independiente: no usa clases ni variables de Clonalyzer.
+[signature.css](signature.css) y [signature.js](signature.js) contienen el pie común
+para los programas de HostCell. Son independientes: no usan nada de Clonalyzer.
 
-Concepto: una misma cantidad contada de tres maneras, como gráfica, ecuación y código.
-En Clonalyzer es µ: la pendiente entre dos muestras, `ln(X₂/X₁)/Δt` y la línea de
-`clonalyzer.py` que la calcula. La curva es un esquema logístico, no datos.
+Concepto: tres curvas de cultivo (Xv, glucosa, lactato) se convierten en tasas
+(µ, qGlc, qLac) y después en IVCD y rendimientos (Y Xv/Glc, Y Lac/Glc). Curvas y
+barras salen de la misma simulación ilustrativa; no son datos. La textura es la
+retícula de una cámara de conteo con grano fino.
 
-Para usarla en otro programa:
+La animación se detiene fuera de pantalla, tiene botón de pausa y queda fija en las
+curvas si el sistema pide reducir el movimiento.
 
-1. Copia `signature.css` y el bloque `<footer class="sig">` de `index.html`.
-2. Cambia la figura, la ecuación y la línea de código por la cantidad central de ese
-   programa. El código mostrado debe existir en él.
-3. Ajusta los enlaces del proyecto y la cita. Autoría, lema y enlace a HostCell no cambian.
-   **Copy** necesita la función `copyCitation` de `app.js`.
+Para usarla en otro programa, copia los dos archivos y el bloque `<footer class="sig">`
+de `index.html`, y ajusta los enlaces del proyecto y la cita. **Cite** y **Copy**
+necesitan `toggleCitation` y `copyCitation` de `app.js`. Las gráficas se definen en
+`CHARTS`, dentro de `signature.js`.
 
 ## Prompt de generación
 

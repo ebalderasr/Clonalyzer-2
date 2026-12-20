@@ -1,59 +1,56 @@
 /* HostCell signature: the shared footer of Emiliano Balderas Ramírez's lab software.
- * Self-contained. See assets/brand/README.md to reuse it in another program.
+ * Self-contained, with signature.js. See assets/brand/README.md to reuse it.
  */
-.sig { --sig-bg: #0d1318; --sig-line: #2b363b; --sig-text: #e6eef0; --sig-muted: #a8bbbf; --sig-accent: #5cd6e9;
-  background: var(--sig-bg); color: var(--sig-text); font: 14px/1.55 system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
+.sig { --sig-line: #ffffff1f; --sig-text: #eaf1f3; --sig-muted: #abbcc2; --sig-accent: #5cd6e9;
+  position: relative; isolation: isolate; overflow: hidden; background: #10191f; color: var(--sig-text);
+  font: 14px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
+/* Texture: counting-chamber ruling under a fine grain. */
+.sig::before, .sig::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.sig::before { background:
+  repeating-linear-gradient(90deg, #ffffff12 0 1px, transparent 1px 88px),
+  repeating-linear-gradient(0deg, #ffffff12 0 1px, transparent 1px 88px),
+  repeating-linear-gradient(90deg, #ffffff08 0 1px, transparent 1px 22px),
+  repeating-linear-gradient(0deg, #ffffff08 0 1px, transparent 1px 22px); }
+.sig::after { opacity: .13; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .8 0 0 0 0 .92 0 0 0 0 .96 0 0 0 2.4 -1.05'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)'/%3E%3C/svg%3E"); }
 .sig *, .sig *::before { box-sizing: border-box; }
-.sig p, .sig h2, .sig ul { margin: 0; padding: 0; }
+.sig p, .sig ul { margin: 0; padding: 0; }
 .sig a { color: inherit; text-decoration: none; }
 .sig a:hover { color: var(--sig-accent); text-decoration: underline; text-underline-offset: 3px; }
 .sig :focus-visible { outline: 2px solid var(--sig-accent); outline-offset: 3px; }
 .sig-inner { max-width: 1480px; margin: 0 auto; padding: 0 20px; }
 
-.sig-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 620px); gap: 48px; align-items: center; padding-block: 44px 40px; }
-.sig-motto { max-width: 20ch; font-size: clamp(26px, 2.5vw, 36px); font-weight: 600; line-height: 1.15; letter-spacing: -.7px; text-wrap: balance; }
-.sig-person { margin-top: 22px !important; font-weight: 600; }
+.sig-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 600px); gap: 40px; align-items: center; padding-block: 18px 14px; }
+.sig-person { font-size: 19px; font-weight: 600; letter-spacing: -.2px; }
 .sig-role { color: var(--sig-muted); }
-.sig-social { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 14px !important; list-style: none; color: var(--sig-accent); }
+.sig-social { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px !important; list-style: none; color: var(--sig-accent); }
 
-/* One quantity told three ways: the plot, the equation, the code. */
-.sig-figure { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); margin: 0; border: 1px solid var(--sig-line); border-radius: 10px; overflow: hidden; }
-.sig-figure svg { display: block; width: 100%; height: 100%; padding: 14px 10px 10px; }
-.sig-axis { fill: none; stroke: #778d96; stroke-width: 1.2; }
-.sig-curve { fill: none; stroke: var(--sig-accent); stroke-width: 2.4; stroke-linecap: round; }
-.sig-slope { fill: none; stroke: var(--sig-text); stroke-width: 1.3; stroke-dasharray: 4 4; }
-.sig-point { fill: var(--sig-bg); stroke: var(--sig-accent); stroke-width: 2; }
-.sig-point.is-used { fill: var(--sig-accent); }
-.sig-figure text { fill: var(--sig-muted); font: italic 15px Georgia, 'Times New Roman', serif; }
-.sig-definition { display: grid; grid-template-rows: 1fr auto; border-left: 1px solid var(--sig-line); }
-.sig-equation { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 20px; font: italic 25px Georgia, 'Times New Roman', serif; white-space: nowrap; }
-.sig-equation sub { font-size: .6em; }
-.sig-equation i { font-style: normal; }
-.sig-fraction { display: grid; text-align: center; }
-.sig-fraction > span:first-child { padding: 0 6px 4px; border-bottom: 1.5px solid currentColor; }
-.sig-fraction > span:last-child { padding-top: 4px; }
-.sig-code { padding: 12px 16px; border-top: 1px solid var(--sig-line); background: #131c21; font: 13px/1.6 ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace; white-space: nowrap; overflow-x: auto; }
-.sig-code span { display: block; color: #8ba0a6; }
-.sig-code b { color: var(--sig-accent); font-weight: 400; }
+.sig-stage { position: relative; padding-right: 34px; }
+.sig-plots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px; }
+.sig-plot svg { display: block; width: 100%; }
+.sig-plot path { fill: none; stroke: #7f939b; stroke-width: 1; }
+.sig-plot-labels { position: relative; height: 20px; font-size: 13px; font-weight: 600; }
+.sig-plot-labels span { position: absolute; left: 4px; white-space: nowrap; opacity: 0; }
+.sig-plot-labels sub { font-size: .78em; }
+.sig-toggle { position: absolute; right: -6px; bottom: 0; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; opacity: .6; }
+.sig-toggle:hover, .sig-toggle:focus-visible { opacity: 1; }
+.sig-toggle[hidden] { display: none; }
+.sig-toggle::before { content: ''; display: block; width: 9px; height: 11px; margin: auto; border: solid var(--sig-text); border-width: 0 3px; }
+.sig-toggle.is-paused::before { width: 0; height: 0; border-width: 6px 0 6px 10px; border-color: transparent transparent transparent var(--sig-text); }
 
-.sig-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px 40px; padding-block: 18px; border-top: 1px solid var(--sig-line); color: var(--sig-muted); font-size: 13px; }
-.sig-links ul { display: flex; flex-wrap: wrap; gap: 6px 20px; list-style: none; }
+.sig-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 36px; padding-block: 11px 13px; border-top: 1px solid var(--sig-line); color: var(--sig-muted); font-size: 13px; }
+.sig-links ul { display: flex; flex-wrap: wrap; gap: 4px 18px; list-style: none; }
 .sig-links li:first-child { color: var(--sig-text); font-weight: 600; }
-.sig-cite { padding-block: 0 20px; color: var(--sig-muted); font-size: 13px; }
-.sig-cite summary { width: fit-content; cursor: pointer; }
-.sig-cite summary:hover { color: var(--sig-accent); }
-.sig-cite > div { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 10px; }
-.sig-cite p { max-width: 90ch; color: var(--sig-text); overflow-wrap: anywhere; }
-.sig-cite button { padding: 5px 13px; border: 1px solid #778d96; border-radius: 7px; background: none; color: var(--sig-text); font: inherit; cursor: pointer; }
-.sig-cite button:hover { border-color: var(--sig-accent); color: var(--sig-accent); }
+.sig-cite button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.sig-cite button:hover { color: var(--sig-accent); text-decoration: underline; text-underline-offset: 3px; }
+.sig-citation { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding-bottom: 16px; font-size: 13px; }
+.sig-citation[hidden] { display: none; }
+.sig-citation button { padding: 3px 12px; border: 1px solid #7f939b; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.sig-citation button:hover { border-color: var(--sig-accent); color: var(--sig-accent); }
+.sig-citation p { overflow-wrap: anywhere; }
 
-@media (max-width: 980px) {
-  .sig-main { grid-template-columns: minmax(0, 1fr); gap: 30px; padding-block: 34px 30px; }
-  .sig-motto { max-width: none; }
-}
+@media (max-width: 860px) { .sig-main { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
 @media (max-width: 560px) {
-  .sig-figure { grid-template-columns: minmax(0, 1fr); }
-  .sig-definition { border-left: 0; border-top: 1px solid var(--sig-line); }
-  .sig-links { display: grid; }
+  .sig-plots { gap: 14px; }
+  .sig-links { display: grid; gap: 10px; }
   .sig-links li:first-child { flex-basis: 100%; }
 }

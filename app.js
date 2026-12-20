@@ -1835,6 +1835,11 @@ function togglePostFeed() {
 }
 
 // ── Citation ───────────────────────────────────────────────────────────────────
+function toggleCitation(btn) {
+    const hidden = document.getElementById("sig-citation").toggleAttribute("hidden");
+    btn.setAttribute("aria-expanded", String(!hidden));
+}
+
 async function copyCitation(btn) {
     const text = document.getElementById("cite-text").textContent.replace(/\s+/g, " ").trim();
     const original = btn.textContent;

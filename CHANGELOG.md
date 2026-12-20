@@ -16,7 +16,8 @@
 - Subtítulo en la cabecera. **What is Clonalyzer?** y **How it works** sustituyen a
   Methods como introducción; las ecuaciones se conservan en un desplegable.
 - Pie de página con la firma HostCell, reutilizable en otros programas
-  (`assets/brand/signature.css`).
+  (`assets/brand/signature.css` y `signature.js`): curvas de cultivo que se
+  convierten en tasas, integrales y rendimientos.
 - Textos reducidos a lo necesario; el detalle queda en `docs/`. Letra mayor, sin fuentes externas, y avisos que no bloquean la página.
 - El eje de clonas dice «Clone» en lugar de «Clona». Los cálculos no cambian.
 
