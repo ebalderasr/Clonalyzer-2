@@ -1,7 +1,7 @@
 # Identidad de Clonalyzer 2
 
 El símbolo aprobado está implementado en [clonalyzer-mark.svg](clonalyzer-mark.svg).
-Es el archivo compartido por cabecera, pie de página, favicon y reportes PDF.
+Es el archivo compartido por cabecera, favicon y reportes PDF.
 [clonalyzer-logo-concept.png](clonalyzer-logo-concept.png) conserva la propuesta
 visual original, generada con imagegen.
 
@@ -17,6 +17,23 @@ las curvas representan la comparación de trayectorias que realiza el software.
 
 Los dos PNG de interfaz se reproducen con [capture-manual.cjs](../../scripts/capture-manual.cjs).
 El SVG es la fuente de producción; la imagen conceptual se conserva como referencia.
+
+## Firma HostCell (pie de página)
+
+[signature.css](signature.css) contiene el pie común para los programas de HostCell.
+Es independiente: no usa clases ni variables de Clonalyzer.
+
+Concepto: una misma cantidad contada de tres maneras, como gráfica, ecuación y código.
+En Clonalyzer es µ: la pendiente entre dos muestras, `ln(X₂/X₁)/Δt` y la línea de
+`clonalyzer.py` que la calcula. La curva es un esquema logístico, no datos.
+
+Para usarla en otro programa:
+
+1. Copia `signature.css` y el bloque `<footer class="sig">` de `index.html`.
+2. Cambia la figura, la ecuación y la línea de código por la cantidad central de ese
+   programa. El código mostrado debe existir en él.
+3. Ajusta los enlaces del proyecto y la cita. Autoría, lema y enlace a HostCell no cambian.
+   **Copy** necesita la función `copyCitation` de `app.js`.
 
 ## Prompt de generación
 

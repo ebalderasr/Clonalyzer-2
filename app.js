@@ -1876,10 +1876,10 @@ function notify(message, type = "info") {
     setTimeout(() => toast.remove(), 6000);
 }
 
-// ── MathJax re-render when Methods modal opens ─────────────────────────────────
+// ── MathJax re-render when the equations are opened ─────────────────────────────────
 document.addEventListener("DOMContentLoaded", () => {
-    document.getElementById("methodsModal")?.addEventListener("shown.bs.modal", () => {
-        if (window.MathJax) MathJax.typesetPromise();
+    document.querySelector(".method-details").addEventListener("toggle", () => {
+        window.MathJax?.typesetPromise?.();
     });
 });
 

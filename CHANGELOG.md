@@ -13,8 +13,11 @@
 - Un solo selector de control, en la barra superior. La prueba y α aparecen solo al
   activar la comparación. Se quitó **Update**: los cambios ya se aplicaban solos.
 - Títulos legibles en las gráficas y los PDF. Los nombres de archivo del ZIP no cambian.
-- Textos, ventana Methods y pie de página reducidos a lo necesario; el detalle queda en
-  `docs/`. Letra mayor, sin fuentes externas, y avisos que no bloquean la página.
+- Subtítulo en la cabecera. **What is Clonalyzer?** y **How it works** sustituyen a
+  Methods como introducción; las ecuaciones se conservan en un desplegable.
+- Pie de página con la firma HostCell, reutilizable en otros programas
+  (`assets/brand/signature.css`).
+- Textos reducidos a lo necesario; el detalle queda en `docs/`. Letra mayor, sin fuentes externas, y avisos que no bloquean la página.
 - El eje de clonas dice «Clone» en lugar de «Clona». Los cálculos no cambian.
 
 ## Sin publicar — identidad visual y manual de producto

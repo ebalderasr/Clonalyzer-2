@@ -42,7 +42,8 @@
   <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
-  <link rel="stylesheet" href="style.css?v=20261219-setup" />
+  <link rel="stylesheet" href="assets/brand/signature.css?v=20261219-intro" />
+  <link rel="stylesheet" href="style.css?v=20261219-intro" />
 </head>
 
 <body>
@@ -74,7 +75,10 @@
       <div class="hc-logo" aria-hidden="true">
         <img src="assets/brand/clonalyzer-mark.svg" alt="" width="32" height="32" />
       </div>
-      <h1>Clonalyzer<span class="brand-version">2</span></h1>
+      <div>
+        <h1>Clonalyzer<span class="brand-version">2</span></h1>
+        <p class="brand-subtitle">CHO culture kinetics<span> and clone comparison</span></p>
+      </div>
     </div>
     <nav class="stepper" aria-label="Analysis steps">
       <button id="step-setup" type="button" class="step" aria-current="step"><span class="step-dot">1</span>Setup</button>
@@ -82,7 +86,8 @@
       <button id="step-results" type="button" class="step" disabled><span class="step-dot">2</span>Results</button>
     </nav>
     <div class="hc-header-right">
-      <button class="btn-md-text-sm" data-bs-toggle="modal" data-bs-target="#methodsModal">Methods</button>
+      <button type="button" class="btn-md-text-sm" data-bs-toggle="modal" data-bs-target="#aboutModal">What is Clonalyzer?</button>
+      <button type="button" class="btn-md-text-sm" data-bs-toggle="modal" data-bs-target="#methodsModal">How it works</button>
     </div>
   </header>
 
@@ -415,39 +420,124 @@
 
   <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
 
-  <!-- ── Footer ─────────────────────────────────────────────────────────────── -->
-  <footer class="hc-footer">
-    <p class="hc-footer-author">
-      <strong>Emiliano Balderas Ramírez</strong> · Instituto de Biotecnología, UNAM ·
-      <a href="https://github.com/ebalderasr" target="_blank" rel="noopener noreferrer">GitHub</a> ·
-      <a href="https://www.linkedin.com/in/emilianobalderas/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
-    </p>
-    <nav class="hc-footer-nav" aria-label="Project links">
-      <a href="docs/calculos.md" target="_blank" rel="noopener">Calculations</a>
-      <a href="docs/comparaciones.md" target="_blank" rel="noopener">Comparisons</a>
-      <a href="https://github.com/ebalderasr/Clonalyzer-2" target="_blank" rel="noopener noreferrer">Source code</a>
-      <a href="https://github.com/ebalderasr/Clonalyzer-2/issues" target="_blank" rel="noopener noreferrer">Report an issue</a>
-      <a href="https://github.com/ebalderasr/Clonalyzer-2/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>
-    </nav>
-    <details class="hc-cite">
-      <summary>Cite</summary>
-      <div class="hc-cite-panel">
-        <p id="cite-text">Balderas Ramírez, E. <em>Clonalyzer 2: browser-based kinetics analysis for CHO cell culture</em> [Computer software]. https://github.com/ebalderasr/Clonalyzer-2</p>
-        <button type="button" class="btn-md-outlined" onclick="copyCitation(this)">Copy</button>
-        <a class="btn-md-text-sm" href="CITATION.cff" download>CITATION.cff</a>
+  <!-- ── HostCell signature (assets/brand/signature.css) ────────────────────── -->
+  <footer class="sig">
+    <div class="sig-inner">
+      <div class="sig-main">
+        <div>
+          <p class="sig-motto">Bridging wet‑lab science and software.</p>
+          <p class="sig-person">Emiliano Balderas Ramírez</p>
+          <p class="sig-role">Bioengineer · PhD candidate in Biochemical Sciences<br>Instituto de Biotecnología, UNAM</p>
+          <ul class="sig-social">
+            <li><a href="https://ebalderasr.github.io/ebalderasr/" target="_blank" rel="noopener noreferrer">Portfolio</a></li>
+            <li><a href="https://github.com/ebalderasr" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+            <li><a href="https://www.linkedin.com/in/emilianobalderas/" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+          </ul>
+        </div>
+        <figure class="sig-figure">
+          <svg viewBox="0 0 360 200" role="img" aria-label="Growth curve on a logarithmic axis; the slope between two samples is the growth rate">
+            <path class="sig-axis" d="M34 14V176H350"/>
+            <path class="sig-curve" d="M34.0 160.0 L43.7 151.2 L53.4 142.5 L63.1 133.8 L72.8 125.3 L82.4 116.8 L92.1 108.5 L101.8 100.4 L111.5 92.6 L121.2 85.1 L130.9 77.9 L140.6 71.1 L150.2 64.8 L159.9 59.0 L169.6 53.8 L179.3 49.3 L189.0 45.3 L198.7 41.9 L208.4 39.0 L218.1 36.7 L227.8 34.8 L237.4 33.2 L247.1 32.0 L256.8 31.0 L266.5 30.3 L276.2 29.7 L285.9 29.2 L295.6 28.9 L305.2 28.6 L314.9 28.4 L324.6 28.2 L334.3 28.1 L344.0 28.0"/>
+            <path class="sig-slope" d="M72.8 125.3H150.2V64.8"/>
+            <circle class="sig-point" cx="34.0" cy="160.0" r="4.5"/><circle class="sig-point is-used" cx="72.8" cy="125.3" r="4.5"/><circle class="sig-point" cx="111.5" cy="92.6" r="4.5"/><circle class="sig-point is-used" cx="150.2" cy="64.8" r="4.5"/><circle class="sig-point" cx="189.0" cy="45.3" r="4.5"/><circle class="sig-point" cx="227.8" cy="34.8" r="4.5"/><circle class="sig-point" cx="266.5" cy="30.3" r="4.5"/><circle class="sig-point" cx="305.2" cy="28.6" r="4.5"/><circle class="sig-point" cx="344.0" cy="28.0" r="4.5"/>
+            <text x="112" y="144" text-anchor="middle">Δt</text>
+            <text x="160" y="104">Δ ln X</text>
+            <text x="42" y="24">ln X</text><text x="346" y="195" text-anchor="end">t</text>
+          </svg>
+          <div class="sig-definition">
+            <div class="sig-equation" role="img" aria-label="mu equals the natural log of X2 over X1, divided by delta t">
+              µ <i>=</i> <span class="sig-fraction"><span><i>ln(</i>X<sub>2</sub><i>/</i>X<sub>1</sub><i>)</i></span><span>Δt</span></span>
+            </div>
+            <div class="sig-code"><span># clonalyzer.py</span>np.<b>log</b>(v2 / v1) / dt</div>
+          </div>
+        </figure>
       </div>
-    </details>
+      <nav class="sig-links" aria-label="Related software and project links">
+        <ul>
+          <li><a href="https://hostcell.app/" target="_blank" rel="noopener noreferrer">HostCell Lab Suite</a></li>
+          <li><a href="https://ebalderasr.github.io/ysi-processor/" target="_blank" rel="noopener noreferrer">YSI Processor</a></li>
+          <li><a href="https://ebalderasr.github.io/flowjo-sweetspot-web/" target="_blank" rel="noopener noreferrer">FlowJo Sweetspot</a></li>
+          <li><a href="https://ebalderasr.github.io/PulseGrowth/" target="_blank" rel="noopener noreferrer">PulseGrowth</a></li>
+          <li><a href="https://ebalderasr.github.io/CellSplit/" target="_blank" rel="noopener noreferrer">CellSplit</a></li>
+          <li><a href="https://ebalderasr.github.io/BioReact-Lite/" target="_blank" rel="noopener noreferrer">BioReact Lite</a></li>
+        </ul>
+        <ul>
+          <li>Clonalyzer 2</li>
+          <li><a href="https://github.com/ebalderasr/Clonalyzer-2" target="_blank" rel="noopener noreferrer">Source code</a></li>
+          <li><a href="https://github.com/ebalderasr/Clonalyzer-2/issues" target="_blank" rel="noopener noreferrer">Report an issue</a></li>
+          <li><a href="https://github.com/ebalderasr/Clonalyzer-2/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a></li>
+        </ul>
+      </nav>
+      <details class="sig-cite">
+        <summary>Cite this software</summary>
+        <div>
+          <p id="cite-text">Balderas Ramírez, E. <em>Clonalyzer 2: browser-based kinetics analysis for CHO cell culture</em> [Computer software]. https://github.com/ebalderasr/Clonalyzer-2</p>
+          <button type="button" onclick="copyCitation(this)">Copy</button>
+          <a href="CITATION.cff" download>CITATION.cff</a>
+        </div>
+      </details>
+    </div>
   </footer>
 
-  <!-- ── Methods ────────────────────────────────────────────────────────────── -->
-  <div class="modal fade" id="methodsModal" tabindex="-1" aria-labelledby="methodsModalLabel" aria-hidden="true">
+  <!-- ── What is Clonalyzer ─────────────────────────────────────────────────── -->
+  <div class="modal fade intro-modal" id="aboutModal" tabindex="-1" aria-labelledby="aboutModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
       <div class="modal-content">
         <div class="modal-header">
-          <h2 class="modal-title" id="methodsModalLabel">Methods</h2>
+          <h2 class="modal-title" id="aboutModalLabel">What is Clonalyzer?</h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
+          <p class="intro-lead">Clonalyzer turns the measurements from your CHO cultures into growth, consumption and production rates per cell, so you can compare clones on equal terms.</p>
+
+          <h3>Why rates per cell?</h3>
+          <p>A culture can make more product because its cells are better producers, or simply because there are more of them. Concentrations alone cannot tell the two apart. Specific rates can.</p>
+
+          <h3>Questions it helps you answer</h3>
+          <ul class="intro-questions">
+            <li>Which clone grows faster?<span>µ</span></li>
+            <li>How much does each cell produce?<span>qP</span></li>
+            <li>How much glucose and glutamine does it use?<span>qGlc, qGln</span></li>
+            <li>How much glucose becomes lactate?<span>Y Lac/Glc</span></li>
+            <li>Is the difference from the control significant?<span>adjusted p</span></li>
+          </ul>
+
+          <div class="intro-pair">
+            <div><h3>You bring</h3><p>One CSV with time, clone, replicate and viable cell density. Metabolites, product and flow cytometry are optional.</p></div>
+            <div><h3>You get</h3><p>Interactive figures, clone comparisons, processed tables and a PDF report, for batch and fed-batch cultures.</p></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-md-outlined" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn-md-primary" data-bs-toggle="modal" data-bs-target="#methodsModal">How it works</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── How it works ────────────────────────────────────────────────────────────── -->
+  <div class="modal fade intro-modal" id="methodsModal" tabindex="-1" aria-labelledby="methodsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title" id="methodsModalLabel">How it works</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="intro-lead">Every rate comes from the same idea: what changed between two samples, divided by the cells that were there to change it.</p>
+          <div class="intro-equation">
+            <figure><svg viewBox="0 0 170 112" aria-hidden="true"><path class="fig-axis" d="M14 8V98H160"/><path class="fig-line" d="M22 24C60 30 100 50 152 82"/><path class="fig-guide" d="M56 31H128M56 31V31M128 31V66"/><path class="fig-strong" d="M128 33V64"/><circle cx="56" cy="31" r="4.5"/><circle cx="128" cy="66" r="4.5"/></svg><figcaption><strong>Glucose consumed</strong>Drop between two samples</figcaption></figure><span aria-hidden="true">÷</span><span class="visually-hidden">divided by</span><figure><svg viewBox="0 0 170 112" aria-hidden="true"><path class="fig-axis" d="M14 8V98H160"/><path class="fig-area" d="M56 74L128 34V98H56Z"/><path class="fig-line" d="M22 86C50 79 90 60 128 34C138 28 146 25 152 24"/><circle cx="56" cy="74" r="4.5"/><circle cx="128" cy="34" r="4.5"/></svg><figcaption><strong>Cell exposure</strong>Area under the cell curve</figcaption></figure><span aria-hidden="true">=</span><span class="visually-hidden">equals</span><figure><svg viewBox="0 0 170 112" aria-hidden="true"><path class="fig-axis" d="M14 8V98H160"/><path class="fig-bar" d="M34 98V52H58V98ZM76 98V34H100V98ZM118 98V66H142V98Z"/></svg><figcaption><strong>Rate per cell</strong>Comparable between clones</figcaption></figure>
+          </div>
+          <ol class="intro-steps">
+            <li><strong>Between samples.</strong> Clonalyzer calculates each rate for every pair of consecutive samples in a culture.</li>
+            <li><strong>Across feeds.</strong> In fed-batch, adding medium changes concentrations without any cell activity. That jump is left out, and later rates use total amounts instead of concentrations.</li>
+            <li><strong>By phase.</strong> You choose the time windows. Each culture gives one value per window.</li>
+            <li><strong>Between clones.</strong> Replicate cultures are averaged and compared with your control.</li>
+          </ol>
+          <p>Missing measurements are never filled in.</p>
+
+          <details class="method-details">
+          <summary>Equations and criteria</summary>
 
           <h3>Rates between samples</h3>
           <p>Each rate is the change in a quantity divided by the cell exposure over the same interval.</p>
@@ -485,9 +575,7 @@
             <li>Replicates are cultures, not timepoints; each group needs at least two.</li>
             <li>Heatmap colors saturate at ±100%; labels show the actual change. Hatched cells have missing data or an unstable control.</li>
           </ul>
-
-          <h3>Missing data</h3>
-          <p>Missing values are never filled in. A rate needs both ends of its interval measured.</p>
+          </details>
         </div>
         <div class="modal-footer">
           <a class="btn-md-text-sm" href="docs/calculos.md" target="_blank" rel="noopener">Full calculation reference ↗</a>
@@ -498,6 +586,6 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="app.js?v=20261219-setup"></script>
+  <script src="app.js?v=20261219-intro"></script>
 </body>
 </html>

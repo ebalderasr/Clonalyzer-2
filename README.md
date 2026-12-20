@@ -49,6 +49,9 @@ the first visit takes longer.
 Your file is processed in your browser: no upload, no account. An internet
 connection is needed to download the libraries.
 
+New to specific rates? **What is Clonalyzer?** and **How it works**, in the header,
+introduce the idea and the calculation.
+
 For a first walkthrough, load
 [synthetic-demo.csv](examples/synthetic-demo.csv) (use GitHub’s **Download raw file**): three arbitrary groups, three
 replicates each and nine timepoints, generated from simple arithmetic.
