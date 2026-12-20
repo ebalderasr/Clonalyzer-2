@@ -5,10 +5,10 @@
 - **Setup → Results.** Se puede volver a la configuración, ajustar y repetir el
   análisis sin cargar de nuevo el archivo.
 - El motor carga en segundo plano: ya no bloquea la elección del archivo.
-- Al elegir un CSV se muestran clonas, cultivos, muestras, tiempos y mediciones,
-  y se señalan las columnas obligatorias ausentes. Se avisa si el modo de cultivo no
-  corresponde al archivo. El motor de Python sigue siendo quien valida los datos.
-- Botones para cargar el ejemplo sintético y descargar una plantilla.
+- Al elegir un CSV se señalan las columnas obligatorias ausentes y se avisa si el modo
+  de cultivo no corresponde al archivo. El motor de Python sigue validando los datos.
+- Data y Method comparten un panel alineado. La referencia de columnas, agrupada por
+  uso y con sus unidades, queda debajo junto a la plantilla descargable.
 - Menú lateral agrupado (Time course, Phases, Relationships) en lugar de ocho pestañas.
 - Un solo selector de control, en la barra superior. La prueba y α aparecen solo al
   activar la comparación. Se quitó **Update**: los cambios ya se aplicaban solos.

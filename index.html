@@ -42,7 +42,7 @@
   <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
-  <link rel="stylesheet" href="style.css?v=20261219-ui" />
+  <link rel="stylesheet" href="style.css?v=20261219-setup" />
 </head>
 
 <body>
@@ -63,6 +63,7 @@
       <symbol id="i-bars" viewBox="0 0 24 24"><path d="M6 20v-6M12 20V4M18 20V10"/></symbol>
       <symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18"/></symbol>
       <symbol id="i-axes" viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-5 3 3 6-7"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
       <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     </defs>
   </svg>
@@ -92,11 +93,12 @@
 
       <div id="analysis-error" class="callout callout-error d-none" role="alert"></div>
 
+      <div class="md-card setup-panel">
       <div class="analysis-layout">
-      <section class="md-card" aria-labelledby="data-heading">
+      <section class="data-panel" aria-labelledby="data-heading">
         <div class="card-heading">
           <h2 id="data-heading">Data</h2>
-          <span class="privacy-note"><span class="local-indicator" aria-hidden="true"></span>Stays in your browser</span>
+          <span class="field-note">Never leaves your browser</span>
         </div>
 
         <div id="drop-zone" class="md-drop-zone" role="button" tabindex="0" aria-label="Choose a culture CSV file">
@@ -113,55 +115,11 @@
         </div>
         <input id="file-input" type="file" accept=".csv" class="d-none" />
 
-        <!-- Filled from the selected file, before the analysis -->
-        <div id="file-summary" class="d-none" aria-live="polite">
-          <dl class="file-stats">
-            <div><dt>Clones</dt><dd id="stat-clones"></dd></div>
-            <div><dt>Cultures</dt><dd id="stat-cultures"></dd></div>
-            <div><dt>Samples</dt><dd id="stat-samples"></dd></div>
-            <div><dt>Time (h)</dt><dd id="stat-time"></dd></div>
-          </dl>
-          <ul id="file-columns" class="chips" aria-label="Measurements found"></ul>
-        </div>
         <div id="file-error" class="callout callout-error d-none" role="alert"></div>
 
-        <div class="data-actions">
-          <button id="btn-example" type="button" class="btn-md-outlined">Try example data</button>
-          <button id="btn-template" type="button" class="btn-md-text-sm"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Template</button>
-        </div>
-
-        <details id="csv-spec" class="csv-spec">
-          <summary>Column names and units</summary>
-          <div class="csv-scroll">
-          <table class="csv-table">
-            <thead><tr><th>Column</th><th>Content</th><th>Unit</th></tr></thead>
-            <tbody>
-              <tr class="csv-group"><th colspan="3">Required</th></tr>
-              <tr><td><code>t_hr</code></td><td>Time</td><td>h</td></tr>
-              <tr><td><code>Clone</code></td><td>Clone or group</td><td>text</td></tr>
-              <tr><td><code>Rep</code></td><td>Independent culture</td><td>text</td></tr>
-              <tr><td><code>VCD</code></td><td>Viable cell density</td><td>cells/mL</td></tr>
-              <tr class="csv-group"><th colspan="3">Fed-batch</th></tr>
-              <tr><td><code>Vol_mL</code></td><td>Culture volume</td><td>mL</td></tr>
-              <tr><td><code>is_post_feed</code></td><td>Sample taken after feeding</td><td>TRUE/FALSE</td></tr>
-              <tr><td><code>Vol_Removed_mL</code></td><td>Volume withdrawn (optional)</td><td>mL</td></tr>
-              <tr class="csv-group"><th colspan="3">Optional</th></tr>
-              <tr><td><code>DCD</code></td><td>Dead cell density</td><td>cells/mL</td></tr>
-              <tr><td><code>Viab_pct</code></td><td>Viability</td><td>%</td></tr>
-              <tr><td><code>Glc_g_L</code> <code>Lac_g_L</code></td><td>Glucose, lactate</td><td>g/L</td></tr>
-              <tr><td><code>Gln_mM</code> <code>Glu_mM</code></td><td>Glutamine, glutamate</td><td>mM</td></tr>
-              <tr><td><code>rP_mg_L</code></td><td>Product</td><td>mg/L</td></tr>
-              <tr><td><code>OsM</code></td><td>Osmolarity</td><td>mOsm/kg</td></tr>
-              <tr><td><code>pH</code> <code>O2</code> <code>CO2</code></td><td>Process readings</td><td>as recorded</td></tr>
-              <tr><td><code>GFP_mean</code> <code>TMRM_mean</code> <code>Bodipy_mean</code> <code>CellROX_mean</code></td><td>Cytometry; SD in <code>*_std</code></td><td>A.U.</td></tr>
-            </tbody>
-          </table>
-          </div>
-          <p class="field-note">Names are case-sensitive, in row 1 or 2. One row per sample; leave missing values blank.</p>
-        </details>
       </section>
 
-      <section class="md-card" aria-labelledby="method-heading">
+      <section class="method-panel" aria-labelledby="method-heading">
         <div class="card-heading"><h2 id="method-heading">Method</h2></div>
 
         <fieldset class="settings-group">
@@ -247,6 +205,56 @@
         <p id="analyze-hint" class="analyze-hint">Add a CSV to start</p>
         <button id="analyze-btn" class="btn-analyze" disabled>Analyze</button>
       </div>
+      </div>
+
+      <section class="md-card format-card" aria-label="CSV format">
+        <div class="format-bar">
+          <button id="btn-format" type="button" class="format-toggle" aria-expanded="false" aria-controls="csv-spec">
+            <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>Column names and units</button>
+          <button id="btn-template" type="button" class="btn-md-outlined"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download template</button>
+        </div>
+        <div id="csv-spec" class="d-none">
+          <div class="format-columns">
+          <div>
+          <section><h3>Required</h3><dl>
+            <div><dt><code>t_hr</code></dt><dd>Culture time <span class="unit">h</span></dd></div>
+            <div><dt><code>Clone</code></dt><dd>Clone or group</dd></div>
+            <div><dt><code>Rep</code></dt><dd>Independent culture</dd></div>
+            <div><dt><code>VCD</code></dt><dd>Viable cell density <span class="unit">cells/mL</span></dd></div>
+          </dl></section>
+          <section><h3>Fed-batch</h3><dl>
+            <div><dt><code>Vol_mL</code></dt><dd>Culture volume <span class="unit">mL</span></dd></div>
+            <div><dt><code>is_post_feed</code></dt><dd>After feeding <span class="unit">TRUE / FALSE</span></dd></div>
+            <div><dt><code>Vol_Removed_mL</code></dt><dd>Withdrawn (optional) <span class="unit">mL</span></dd></div>
+          </dl></section>
+          </div><div>
+          <section><h3>Cells and metabolites <span>optional</span></h3><dl>
+            <div><dt><code>DCD</code></dt><dd>Dead cell density <span class="unit">cells/mL</span></dd></div>
+            <div><dt><code>Viab_pct</code></dt><dd>Viability <span class="unit">%</span></dd></div>
+            <div><dt><code>Glc_g_L</code></dt><dd>Glucose <span class="unit">g/L</span></dd></div>
+            <div><dt><code>Lac_g_L</code></dt><dd>Lactate <span class="unit">g/L</span></dd></div>
+            <div><dt><code>Gln_mM</code></dt><dd>Glutamine <span class="unit">mM</span></dd></div>
+            <div><dt><code>Glu_mM</code></dt><dd>Glutamate <span class="unit">mM</span></dd></div>
+            <div><dt><code>rP_mg_L</code></dt><dd>Product <span class="unit">mg/L</span></dd></div>
+          </dl></section>
+          </div><div>
+          <section><h3>Process <span>optional</span></h3><dl>
+            <div><dt><code>OsM</code></dt><dd>Osmolarity <span class="unit">mOsm/kg</span></dd></div>
+            <div><dt><code>pH</code></dt><dd>pH</dd></div>
+            <div><dt><code>O2</code></dt><dd>Oxygen <span class="unit">as recorded</span></dd></div>
+            <div><dt><code>CO2</code></dt><dd>Carbon dioxide <span class="unit">as recorded</span></dd></div>
+          </dl></section>
+          <section><h3>Flow cytometry <span>optional</span></h3><dl>
+            <div><dt><code>GFP_mean</code></dt><dd>Expression <span class="unit">A.U.</span></dd></div>
+            <div><dt><code>TMRM_mean</code></dt><dd>Mitochondria <span class="unit">A.U.</span></dd></div>
+            <div><dt><code>Bodipy_mean</code></dt><dd>Lipids <span class="unit">A.U.</span></dd></div>
+            <div><dt><code>CellROX_mean</code></dt><dd>Oxidative stress <span class="unit">A.U.</span></dd></div>
+          </dl></section>
+          </div>
+          </div>
+          <p class="field-note">One row per sample. Names must match exactly, in row 1 or 2. Leave missing values blank. Cytometry SDs go in matching <code>_std</code> columns.</p>
+        </div>
+      </section>
     </div>
 
     <!-- ── Processing ─────────────────────────────────────────────────────────── -->
@@ -490,6 +498,6 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="app.js?v=20261219-ui"></script>
+  <script src="app.js?v=20261219-setup"></script>
 </body>
 </html>

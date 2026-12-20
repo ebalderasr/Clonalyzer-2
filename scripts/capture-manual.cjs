@@ -54,7 +54,7 @@ async function main() {
         }
 
         await page.locator("#file-input").setInputFiles(path.join(root, "examples/synthetic-demo.csv"));
-        await page.locator("#file-summary").waitFor();
+        await page.locator("#analyze-btn:enabled").waitFor();
         await capture("01-upload.png", null, "#analyze-btn");
         await page.locator("#analyze-btn").click();
         await page.waitForFunction(() => !document.getElementById("results-section").classList.contains("d-none")

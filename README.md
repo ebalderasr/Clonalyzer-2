@@ -49,18 +49,18 @@ the first visit takes longer.
 Your file is processed in your browser: no upload, no account. An internet
 connection is needed to download the libraries.
 
-For a first walkthrough, click **Try example data**. It loads
-[synthetic-demo.csv](examples/synthetic-demo.csv): three arbitrary groups, three
+For a first walkthrough, load
+[synthetic-demo.csv](examples/synthetic-demo.csv) (use GitHub’s **Download raw file**): three arbitrary groups, three
 replicates each and nine timepoints, generated from simple arithmetic.
 
 ## 2. Load a CSV
 
-Drop your file onto **Data**, or click to choose it. Clonalyzer shows what it found
-(clones, cultures, samples, time range and measurements) and names any missing
-required column before you run the analysis. **Template** downloads a CSV with every
-supported header; **Column names and units** lists them.
+Drop your file onto **Data**, or click to choose it. If a required
+column is missing, Clonalyzer names it before you run the analysis. **Download
+template** gives you a CSV with every supported header; **Column names and units**
+explains them.
 
-<img src="docs/screenshots/01-upload.png" alt="Setup screen with synthetic-demo.csv loaded: file summary, measurements found and Batch mode" width="1440" />
+<img src="docs/screenshots/01-upload.png" alt="Setup screen with synthetic-demo.csv loaded and Batch mode selected" width="1440" />
 
 Only four columns are required:
 

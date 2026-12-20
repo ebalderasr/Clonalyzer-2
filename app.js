@@ -237,7 +237,9 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("step-setup").addEventListener("click", () => showView("setup"));
     document.getElementById("step-results").addEventListener("click", () => showView("results"));
     document.getElementById("batch-postfeed-warning-action").addEventListener("click", () => showView("setup"));
-    document.getElementById("btn-example").addEventListener("click", loadExample);
+    document.getElementById("btn-format").addEventListener("click", () => {
+        showFormat(document.getElementById("csv-spec").classList.contains("d-none"));
+    });
     document.getElementById("btn-template").addEventListener("click", downloadTemplate);
     document.getElementById("mode-advice-switch").addEventListener("click", event => {
         document.getElementById(event.currentTarget.dataset.mode).click();
@@ -315,7 +317,7 @@ function updateCytometrySettings() {
     const count = document.querySelectorAll(".fluor-check:checked").length;
     document.getElementById("cytometry-status").textContent = enabled
         ? `${count} ${count === 1 ? "channel" : "channels"}`
-        : fileInfo?.columns.some(([label]) => label === "Cytometry") ? "Found in your file" : "";
+        : fileInfo?.hasCytometry ? "Found in your file" : "";
 }
 
 // ── Pyodide initialization ─────────────────────────────────────────────────────
@@ -420,13 +422,7 @@ function setupDropZone() {
 }
 
 const REQUIRED_COLUMNS = ["t_hr", "Clone", "Rep", "VCD"];
-// [label, columns]: what the file summary reports as available.
-const COLUMN_LABELS = [
-    ["VCD", ["VCD"]], ["Dead cells", ["DCD"]], ["Viability", ["Viab_pct"]], ["Glucose", ["Glc_g_L"]],
-    ["Lactate", ["Lac_g_L"]], ["Glutamine", ["Gln_mM"]], ["Glutamate", ["Glu_mM"]], ["Product", ["rP_mg_L"]],
-    ["Osmolarity", ["OsM"]], ["pH", ["pH"]], ["O2", ["O2"]], ["CO2", ["CO2"]], ["Volume", ["Vol_mL"]],
-    ["Cytometry", ["GFP_mean", "TMRM_mean", "Bodipy_mean", "CellROX_mean"]],
-];
+const CYTOMETRY_COLUMNS = ["GFP_mean", "TMRM_mean", "Bodipy_mean", "CellROX_mean"];
 const TEMPLATE_COLUMNS = ["t_hr", "Clone", "Rep", "VCD", "DCD", "Viab_pct", "is_post_feed", "Vol_mL", "Vol_Removed_mL",
     "Glc_g_L", "Lac_g_L", "Gln_mM", "Glu_mM", "rP_mg_L", "OsM", "pH", "O2", "CO2", "GFP_mean", "GFP_std",
     "TMRM_mean", "TMRM_std", "Bodipy_mean", "Bodipy_std", "CellROX_mean", "CellROX_std"];
@@ -451,7 +447,7 @@ function parseCsv(text, delimiter, limit = Infinity) {
     return rows;
 }
 
-/** Describe a CSV for the setup screen. The Python loader stays the authority on validity. */
+/** Check a CSV before the analysis. The Python loader stays the authority on validity. */
 function inspectCsv(rawText) {
     const text = rawText.replace(/^\uFEFF/, "");
     let best = {found: [], delimiter: ",", headerRow: 0, names: []};
@@ -462,21 +458,17 @@ function inspectCsv(rawText) {
         });
     }
     const missing = REQUIRED_COLUMNS.filter(name => !best.found.includes(name));
-    if (missing.length) return {missing, columns: []};
+    if (missing.length) return {missing};
     const rows = parseCsv(text, best.delimiter).slice(best.headerRow + 1).filter(row => row.some(Boolean));
     const column = name => {
         const index = best.names.indexOf(name);
         return index < 0 ? [] : rows.map(row => row[index] || "");
     };
     const clones = column("Clone"), reps = column("Rep");
-    const times = column("t_hr").filter(Boolean).map(value => Number(value.replace(",", "."))).filter(Number.isFinite);
     return {
         missing, samples: rows.length,
-        clones: new Set(clones.filter(Boolean)).size,
         cultures: new Set(clones.map((clone, i) => JSON.stringify([clone, reps[i]]))).size,
-        start: times.reduce((a, b) => Math.min(a, b), Infinity),
-        end: times.reduce((a, b) => Math.max(a, b), -Infinity),
-        columns: COLUMN_LABELS.filter(([, names]) => names.some(name => column(name).some(Boolean))),
+        hasCytometry: CYTOMETRY_COLUMNS.some(name => column(name).some(Boolean)),
         hasVolume: best.names.includes("Vol_mL"),
         hasPostFeed: column("is_post_feed").some(value => ["true", "1", "si", "sí", "yes"].includes(value.toLowerCase())),
     };
@@ -490,7 +482,7 @@ async function selectFile(file) {
     selectedFile = file;
     let info;
     try { info = inspectCsv(await file.text()); }
-    catch (err) { console.error(err); info = {missing: [], columns: [], error: "This file could not be read."}; }
+    catch (err) { console.error(err); info = {missing: [], error: "This file could not be read."}; }
     if (selectedFile !== file) return;  // another file was chosen meanwhile
     fileInfo = info;
 
@@ -498,27 +490,18 @@ async function selectFile(file) {
     const fileState = elDropZone.querySelector(".dz-file-state");
     fileState.classList.remove("d-none");
     fileState.querySelector(".dz-filename").textContent = file.name;
-    elDropZone.classList.add("dz-ready");
     hide(document.getElementById("analysis-error"));
 
     const problem = info.error
-        || (info.missing.length ? `Missing columns: ${info.missing.join(", ")}. Names must match exactly, in row 1 or 2.` : "")
+        || (info.missing.length ? `Missing required column${info.missing.length > 1 ? "s" : ""}: ${info.missing.join(", ")}` : "")
         || (!info.samples ? "This file has headers but no samples." : "");
     const error = document.getElementById("file-error");
     error.textContent = problem;
     error.classList.toggle("d-none", !problem);
-    if (info.missing.length) document.getElementById("csv-spec").open = true;
-
-    document.getElementById("file-summary").classList.toggle("d-none", Boolean(problem));
-    if (!problem) {
-        for (const [id, value] of [["clones", info.clones], ["cultures", info.cultures], ["samples", info.samples],
-            ["time", Number.isFinite(info.start) ? `${info.start}–${info.end}` : "—"]]) {
-            document.getElementById(`stat-${id}`).textContent = value;
-        }
-        document.getElementById("file-columns").replaceChildren(...info.columns.map(([label]) => {
-            const chip = document.createElement("li"); chip.textContent = label; return chip;
-        }));
-    }
+    elDropZone.classList.toggle("dz-ready", !problem);
+    elDropZone.classList.toggle("dz-invalid", Boolean(problem));
+    fileState.querySelector("use").setAttribute("href", problem ? "#i-warning" : "#i-file");
+    markMissingColumns(info.missing);
     updateModeAdvice();
     updateCytometrySettings();
     setAnalyzeReady(!problem, problem ? "Fix the file to continue" : "");
@@ -546,15 +529,17 @@ function updateModeAdvice() {
     advice.classList.toggle("d-none", !text);
 }
 
-async function loadExample() {
-    try {
-        const response = await fetch("examples/synthetic-demo.csv");
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        await selectFile(new File([await response.blob()], "synthetic-demo.csv", {type: "text/csv"}));
-    } catch (err) {
-        console.error(err);
-        notify("The example could not be loaded.", "error");
-    }
+function showFormat(open) {
+    document.getElementById("csv-spec").classList.toggle("d-none", !open);
+    document.getElementById("btn-format").setAttribute("aria-expanded", String(open));
+}
+
+/** Open the column reference on the names the file lacks. */
+function markMissingColumns(missing) {
+    document.querySelectorAll("#csv-spec dl > div").forEach(row => {
+        row.classList.toggle("is-missing", missing.includes(row.querySelector("code").textContent));
+    });
+    if (missing.length) showFormat(true);
 }
 
 function downloadTemplate() {
@@ -1615,9 +1600,9 @@ function analyzeAnother() {
     elDropZone.querySelector(".dz-default-state").classList.remove("d-none");
     elDropZone.querySelector(".dz-file-state").classList.add("d-none");
     elDropZone.querySelector(".dz-filename").textContent = "";
-    elDropZone.classList.remove("dz-ready");
+    elDropZone.classList.remove("dz-ready", "dz-invalid");
+    markMissingColumns([]);
 
-    hide(document.getElementById("file-summary"));
     hide(document.getElementById("file-error"));
     setAnalyzeReady(false, "Add a CSV to start");
     updateModeAdvice();
