@@ -18,6 +18,8 @@
 - Pie de página con la firma HostCell, reutilizable en otros programas
   (`assets/brand/signature.css` y `signature.js`): curvas de cultivo que se
   convierten en tasas, integrales y rendimientos.
+- `DESIGN.md` documenta el sistema visual. `scripts/hostcell_sync.py` genera y verifica
+  la cabecera y el pie en cualquier programa de HostCell a partir de `hostcell.json`.
 - Textos reducidos a lo necesario; el detalle queda en `docs/`. Letra mayor, sin fuentes externas, y avisos que no bloquean la página.
 - El eje de clonas dice «Clone» en lugar de «Clona». Los cálculos no cambian.
 

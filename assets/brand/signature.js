@@ -1,5 +1,5 @@
 /* HostCell signature animation: three culture curves become rates, then integrals and yields.
- * Self-contained: fills every [data-sig-plots] element. See assets/brand/README.md.
+ * Fills [data-sig-plots] and runs Cite and Copy. Source of truth: Clonalyzer-2, see DESIGN.md.
  */
 (() => {
     "use strict";
@@ -119,5 +119,23 @@
         update();
     }
 
+    async function copyCitation(button) {
+        const text = button.parentElement.querySelector("p");
+        try {
+            await navigator.clipboard.writeText(text.textContent.replace(/\s+/g, " ").trim());
+            button.textContent = "Copied";
+        } catch {
+            // Clipboard access needs a secure context; select the text instead.
+            getSelection().selectAllChildren(text);
+            button.textContent = "Press Ctrl+C";
+        }
+        setTimeout(() => { button.textContent = "Copy"; }, 2500);
+    }
+
     document.querySelectorAll("[data-sig-plots]").forEach(mount);
+    document.querySelector("[data-sig-cite]")?.addEventListener("click", event => {
+        const hidden = document.getElementById("sig-citation").toggleAttribute("hidden");
+        event.currentTarget.setAttribute("aria-expanded", String(!hidden));
+    });
+    document.querySelector("[data-sig-copy]")?.addEventListener("click", event => copyCitation(event.currentTarget));
 })();

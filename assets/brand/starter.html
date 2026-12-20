@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Replace every PROGRAM and program in this file. -->
+  <title>PROGRAM · Short purpose</title>
+  <meta name="description" content="What it does, for whom, in one sentence." />
+  <meta name="author" content="Emiliano Balderas Ramírez" />
+  <meta name="color-scheme" content="light" />
+  <meta name="theme-color" content="#1a73e8" />
+  <link rel="icon" type="image/svg+xml" href="assets/brand/program-mark.svg" />
+  <link rel="stylesheet" href="assets/brand/hostcell.css" />
+  <link rel="stylesheet" href="assets/brand/signature.css" />
+</head>
+<body>
+
+  <!-- Icons: one local sprite, no icon font. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    </defs>
+  </svg>
+
+  <!-- hostcell:header -->
+  <!-- /hostcell:header -->
+
+  <main class="md-main">
+    <section class="md-card" aria-labelledby="data-heading">
+      <div class="card-heading">
+        <h2 id="data-heading">Data</h2>
+        <span class="field-note">Never leaves your browser</span>
+      </div>
+      <div class="md-drop-zone" role="button" tabindex="0" aria-label="Choose a file">
+        <div>
+          <svg class="icon dz-icon" aria-hidden="true"><use href="#i-upload"/></svg>
+          <p class="md-drop-title">Drop your CSV here</p>
+          <p class="md-drop-sub">or <span class="browse-link">browse files</span></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- hostcell:footer -->
+  <!-- /hostcell:footer -->
+
+  <dialog id="hc-about" class="md-modal intro-modal" aria-labelledby="hc-about-title">
+    <div class="md-modal-header">
+      <h2 id="hc-about-title">What is PROGRAM?</h2>
+      <button type="button" class="icon-btn" data-hc-close aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="md-modal-body">
+      <p class="intro-lead">What the program turns into what, and what that lets you decide.</p>
+      <h3>Questions it helps you answer</h3>
+      <ul class="intro-questions">
+        <li>A question in plain words?<span>quantity</span></li>
+      </ul>
+      <div class="intro-pair">
+        <div><h3>You bring</h3><p>The input.</p></div>
+        <div><h3>You get</h3><p>The output.</p></div>
+      </div>
+    </div>
+    <div class="md-modal-footer">
+      <button type="button" class="btn-md-outlined" data-hc-close>Close</button>
+      <button type="button" class="btn-md-primary" data-hc-dialog="hc-how">How it works</button>
+    </div>
+  </dialog>
+
+  <dialog id="hc-how" class="md-modal intro-modal" aria-labelledby="hc-how-title">
+    <div class="md-modal-header">
+      <h2 id="hc-how-title">How it works</h2>
+      <button type="button" class="icon-btn" data-hc-close aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="md-modal-body">
+      <p class="intro-lead">The one idea behind the calculation.</p>
+      <ol class="intro-steps">
+        <li><strong>First step.</strong> What happens.</li>
+      </ol>
+      <details class="method-details">
+        <summary>Equations and criteria</summary>
+      </details>
+    </div>
+    <div class="md-modal-footer">
+      <button type="button" class="btn-md-outlined" data-hc-close>Close</button>
+    </div>
+  </dialog>
+
+  <script src="assets/brand/hostcell.js"></script>
+  <script src="assets/brand/signature.js"></script>
+</body>
+</html>

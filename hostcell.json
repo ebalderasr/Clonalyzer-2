@@ -1,0 +1,10 @@
+{
+  "name": "Clonalyzer",
+  "version": "2",
+  "subtitle": "CHO culture kinetics",
+  "subtitle_more": "and clone comparison",
+  "repo": "Clonalyzer-2",
+  "citation": "Clonalyzer 2: browser-based kinetics analysis for CHO cell culture",
+  "mark": "assets/brand/clonalyzer-mark.svg",
+  "steps": [["step-setup", "Setup"], ["step-results", "Results"]]
+}

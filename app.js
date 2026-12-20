@@ -1834,30 +1834,6 @@ function togglePostFeed() {
     });
 }
 
-// ── Citation ───────────────────────────────────────────────────────────────────
-function toggleCitation(btn) {
-    const hidden = document.getElementById("sig-citation").toggleAttribute("hidden");
-    btn.setAttribute("aria-expanded", String(!hidden));
-}
-
-async function copyCitation(btn) {
-    const text = document.getElementById("cite-text").textContent.replace(/\s+/g, " ").trim();
-    const original = btn.textContent;
-    try {
-        await navigator.clipboard.writeText(text);
-        btn.textContent = "Copied";
-    } catch {
-        // Clipboard access needs a secure context; select the text instead.
-        const range = document.createRange();
-        range.selectNodeContents(document.getElementById("cite-text"));
-        const selection = getSelection();
-        selection.removeAllRanges();
-        selection.addRange(range);
-        btn.textContent = "Press Ctrl+C";
-    }
-    setTimeout(() => { btn.textContent = original; }, 2500);
-}
-
 // ── Utilities ──────────────────────────────────────────────────────────────────
 function show(el) { el?.classList.remove("d-none"); }
 function hide(el) { el?.classList.add("d-none"); }

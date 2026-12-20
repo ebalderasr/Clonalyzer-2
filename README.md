@@ -254,7 +254,8 @@ needed.
 | `index.html`, `style.css` | Interface and method help |
 | `app.js` | Browser runtime, chart controls and exports |
 | `clonalyzer.py` | Calculations and Plotly specifications |
-| `assets/brand/` | Shared SVG logo and supporting brand assets |
+| `assets/brand/` | Logo and the shared HostCell header, footer and styles |
+| [`DESIGN.md`](DESIGN.md) | Visual system and how to apply it to other HostCell programs |
 | `examples/`, `scripts/` | Synthetic walkthrough and screenshot reproduction |
 | `docs/`, `tests/` | Technical references and synthetic software checks |
 | `vendor/` | Plotly and its license notices |

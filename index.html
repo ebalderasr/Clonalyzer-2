@@ -22,7 +22,7 @@
   <meta property="og:image:alt" content="Clonalyzer 2 — culture kinetics and clone comparison" />
   <meta name="twitter:card" content="summary_large_image" />
 
-  <!-- Bootstrap 5 (CSS for modal + tabs JS) -->
+  <!-- Bootstrap 5 (grid, tables and tabs) -->
   <link rel="stylesheet"
         href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
   <!-- MathJax -->
@@ -42,8 +42,9 @@
   <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
-  <link rel="stylesheet" href="assets/brand/signature.css?v=20261219-motion" />
-  <link rel="stylesheet" href="style.css?v=20261219-motion" />
+  <link rel="stylesheet" href="assets/brand/hostcell.css?v=20261219-kit" />
+  <link rel="stylesheet" href="assets/brand/signature.css?v=20261219-kit" />
+  <link rel="stylesheet" href="style.css?v=20261219-kit" />
 </head>
 
 <body>
@@ -69,7 +70,7 @@
     </defs>
   </svg>
 
-  <!-- ── Header ─────────────────────────────────────────────────────────────── -->
+  <!-- hostcell:header -->
   <header class="hc-header">
     <div class="hc-header-brand">
       <div class="hc-logo" aria-hidden="true">
@@ -86,10 +87,11 @@
       <button id="step-results" type="button" class="step" disabled><span class="step-dot">2</span>Results</button>
     </nav>
     <div class="hc-header-right">
-      <button type="button" class="btn-md-text-sm" data-bs-toggle="modal" data-bs-target="#aboutModal">What is Clonalyzer?</button>
-      <button type="button" class="btn-md-text-sm" data-bs-toggle="modal" data-bs-target="#methodsModal">How it works</button>
+      <button type="button" class="btn-md-text-sm" data-hc-dialog="hc-about">What is Clonalyzer?</button>
+      <button type="button" class="btn-md-text-sm" data-hc-dialog="hc-how">How it works</button>
     </div>
   </header>
+  <!-- /hostcell:header -->
 
   <main class="md-main">
 
@@ -420,7 +422,7 @@
 
   <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
 
-  <!-- ── HostCell signature (assets/brand/signature.*) ────────────────────── -->
+  <!-- hostcell:footer -->
   <footer class="sig">
     <div class="sig-inner">
       <div class="sig-main">
@@ -452,26 +454,25 @@
           <li><a href="https://github.com/ebalderasr/Clonalyzer-2" target="_blank" rel="noopener noreferrer">Source code</a></li>
           <li><a href="https://github.com/ebalderasr/Clonalyzer-2/issues" target="_blank" rel="noopener noreferrer">Report an issue</a></li>
           <li><a href="https://github.com/ebalderasr/Clonalyzer-2/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a></li>
-          <li class="sig-cite"><button type="button" aria-expanded="false" aria-controls="sig-citation" onclick="toggleCitation(this)">Cite</button></li>
+          <li class="sig-cite"><button type="button" aria-expanded="false" aria-controls="sig-citation" data-sig-cite>Cite</button></li>
         </ul>
       </nav>
       <div id="sig-citation" class="sig-citation" hidden>
-        <p id="cite-text">Balderas Ramírez, E. <em>Clonalyzer 2: browser-based kinetics analysis for CHO cell culture</em> [Computer software]. https://github.com/ebalderasr/Clonalyzer-2</p>
-        <button type="button" onclick="copyCitation(this)">Copy</button>
+        <p>Balderas Ramírez, E. <em>Clonalyzer 2: browser-based kinetics analysis for CHO cell culture</em> [Computer software]. https://github.com/ebalderasr/Clonalyzer-2</p>
+        <button type="button" data-sig-copy>Copy</button>
         <a href="CITATION.cff" download>CITATION.cff</a>
       </div>
     </div>
   </footer>
+  <!-- /hostcell:footer -->
 
   <!-- ── What is Clonalyzer ─────────────────────────────────────────────────── -->
-  <div class="modal fade intro-modal" id="aboutModal" tabindex="-1" aria-labelledby="aboutModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-scrollable">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h2 class="modal-title" id="aboutModalLabel">What is Clonalyzer?</h2>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body">
+  <dialog id="hc-about" class="md-modal intro-modal" aria-labelledby="hc-about-title">
+    <div class="md-modal-header">
+      <h2 id="hc-about-title">What is Clonalyzer?</h2>
+      <button type="button" class="icon-btn" data-hc-close aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="md-modal-body">
           <p class="intro-lead">Clonalyzer turns the measurements from your CHO cultures into growth, consumption and production rates per cell, so you can compare clones on equal terms.</p>
 
           <h3>Why rates per cell?</h3>
@@ -491,23 +492,19 @@
             <div><h3>You get</h3><p>Interactive figures, clone comparisons, processed tables and a PDF report, for batch and fed-batch cultures.</p></div>
           </div>
         </div>
-        <div class="modal-footer">
-          <button type="button" class="btn-md-outlined" data-bs-dismiss="modal">Close</button>
-          <button type="button" class="btn-md-primary" data-bs-toggle="modal" data-bs-target="#methodsModal">How it works</button>
-        </div>
-      </div>
+        <div class="md-modal-footer">
+          <button type="button" class="btn-md-outlined" data-hc-close>Close</button>
+          <button type="button" class="btn-md-primary" data-hc-dialog="hc-how">How it works</button>
     </div>
-  </div>
+  </dialog>
 
   <!-- ── How it works ────────────────────────────────────────────────────────────── -->
-  <div class="modal fade intro-modal" id="methodsModal" tabindex="-1" aria-labelledby="methodsModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-scrollable">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h2 class="modal-title" id="methodsModalLabel">How it works</h2>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body">
+  <dialog id="hc-how" class="md-modal intro-modal" aria-labelledby="hc-how-title">
+    <div class="md-modal-header">
+      <h2 id="hc-how-title">How it works</h2>
+      <button type="button" class="icon-btn" data-hc-close aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="md-modal-body">
           <p class="intro-lead">Every rate comes from the same idea: what changed between two samples, divided by the cells that were there to change it.</p>
           <div class="intro-equation">
             <figure><svg viewBox="0 0 170 112" aria-hidden="true"><path class="fig-axis" d="M14 8V98H160"/><path class="fig-line" d="M22 24C60 30 100 50 152 82"/><path class="fig-guide" d="M56 31H128M56 31V31M128 31V66"/><path class="fig-strong" d="M128 33V64"/><circle cx="56" cy="31" r="4.5"/><circle cx="128" cy="66" r="4.5"/></svg><figcaption><strong>Glucose consumed</strong>Drop between two samples</figcaption></figure><span aria-hidden="true">÷</span><span class="visually-hidden">divided by</span><figure><svg viewBox="0 0 170 112" aria-hidden="true"><path class="fig-axis" d="M14 8V98H160"/><path class="fig-area" d="M56 74L128 34V98H56Z"/><path class="fig-line" d="M22 86C50 79 90 60 128 34C138 28 146 25 152 24"/><circle cx="56" cy="74" r="4.5"/><circle cx="128" cy="34" r="4.5"/></svg><figcaption><strong>Cell exposure</strong>Area under the cell curve</figcaption></figure><span aria-hidden="true">=</span><span class="visually-hidden">equals</span><figure><svg viewBox="0 0 170 112" aria-hidden="true"><path class="fig-axis" d="M14 8V98H160"/><path class="fig-bar" d="M34 98V52H58V98ZM76 98V34H100V98ZM118 98V66H142V98Z"/></svg><figcaption><strong>Rate per cell</strong>Comparable between clones</figcaption></figure>
@@ -561,16 +558,15 @@
           </ul>
           </details>
         </div>
-        <div class="modal-footer">
+        <div class="md-modal-footer">
           <a class="btn-md-text-sm" href="docs/calculos.md" target="_blank" rel="noopener">Full calculation reference ↗</a>
-          <button type="button" class="btn-md-outlined" data-bs-dismiss="modal">Close</button>
-        </div>
-      </div>
+          <button type="button" class="btn-md-outlined" data-hc-close>Close</button>
     </div>
-  </div>
+  </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="assets/brand/signature.js?v=20261219-motion"></script>
-  <script src="app.js?v=20261219-motion"></script>
+  <script src="assets/brand/hostcell.js?v=20261219-kit"></script>
+  <script src="assets/brand/signature.js?v=20261219-kit"></script>
+  <script src="app.js?v=20261219-kit"></script>
 </body>
 </html>

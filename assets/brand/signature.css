@@ -1,5 +1,5 @@
 /* HostCell signature: the shared footer of Emiliano Balderas Ramírez's lab software.
- * Self-contained, with signature.js. See assets/brand/README.md to reuse it.
+ * Independent of hostcell.css. Source of truth: Clonalyzer-2, see DESIGN.md.
  */
 .sig { --sig-line: #ffffff1f; --sig-text: #eaf1f3; --sig-muted: #abbcc2; --sig-accent: #5cd6e9;
   position: relative; isolation: isolate; overflow: hidden; background: #10191f; color: var(--sig-text);

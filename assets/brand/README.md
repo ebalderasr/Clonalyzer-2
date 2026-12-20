@@ -18,23 +18,11 @@ las curvas representan la comparación de trayectorias que realiza el software.
 Los dos PNG de interfaz se reproducen con [capture-manual.cjs](../../scripts/capture-manual.cjs).
 El SVG es la fuente de producción; la imagen conceptual se conserva como referencia.
 
-## Firma HostCell (pie de página)
+## Kit HostCell
 
-[signature.css](signature.css) y [signature.js](signature.js) contienen el pie común
-para los programas de HostCell. Son independientes: no usan nada de Clonalyzer.
-
-Concepto: tres curvas de cultivo (Xv, glucosa, lactato) se convierten en tasas
-(µ, qGlc, qLac) y después en IVCD y rendimientos (Y Xv/Glc, Y Lac/Glc). Curvas y
-barras salen de la misma simulación ilustrativa; no son datos. La textura es la
-retícula de una cámara de conteo con grano fino.
-
-La animación se detiene fuera de pantalla, tiene botón de pausa y queda fija en las
-curvas si el sistema pide reducir el movimiento.
-
-Para usarla en otro programa, copia los dos archivos y el bloque `<footer class="sig">`
-de `index.html`, y ajusta los enlaces del proyecto y la cita. **Cite** y **Copy**
-necesitan `toggleCitation` y `copyCitation` de `app.js`. Las gráficas se definen en
-`CHARTS`, dentro de `signature.js`.
+`hostcell.css`, `hostcell.js`, `signature.css`, `signature.js` y las plantillas
+`header.html`, `footer.html` y `starter.html` son la identidad común de los programas de
+HostCell. Su uso está en [DESIGN.md](../../DESIGN.md).
 
 ## Prompt de generación
 
