@@ -1,7 +1,7 @@
   <footer class="sig">
     <div class="sig-inner">
       <div class="sig-main">
-        <div>
+        <div class="sig-author">
           <p class="sig-person">Emiliano Balderas Ramírez</p>
           <p class="sig-role">Bioengineer · PhD candidate<br>Instituto de Biotecnología, UNAM</p>
           <ul class="sig-social">
@@ -12,14 +12,16 @@
         </div>
         {{stage}}
       </div>
-      <nav class="sig-links" aria-label="Related software and project links">
-        <ul>
-          <li><a href="https://hostcell.app/" target="_blank" rel="noopener noreferrer">HostCell Lab Suite</a></li>
-{{suite}}        </ul>
-        <ul>
-          <li>{{full_name}}</li>
-          <li><a href="https://github.com/ebalderasr/{{repo}}" target="_blank" rel="noopener noreferrer">Source code</a></li>
-          <li><a href="https://github.com/ebalderasr/{{repo}}/issues" target="_blank" rel="noopener noreferrer">Report an issue</a></li>
+      <nav class="sig-links" aria-label="Suite and project links">
+        <div class="sig-suite">
+          <a href="https://hostcell.app/" target="_blank" rel="noopener noreferrer"><span class="sig-suite-full">HostCell Lab Suite</span><span class="sig-suite-short">HostCell</span></a>
+          <details class="sig-apps" data-hc-apps><summary>Apps</summary><ul>
+{{suite}}          </ul></details>
+        </div>
+        <ul class="sig-project">
+          <li class="sig-language">{{footer_extra}}</li>
+          <li><a href="https://github.com/ebalderasr/{{repo}}" target="_blank" rel="noopener noreferrer" aria-label="Source code">Code</a></li>
+          <li><a href="https://github.com/ebalderasr/{{repo}}/issues" target="_blank" rel="noopener noreferrer" aria-label="Report an issue">Issues</a></li>
           {{license}}
           <li class="sig-cite"><button type="button" aria-expanded="false" aria-controls="sig-citation" data-sig-cite>Cite</button></li>
         </ul>

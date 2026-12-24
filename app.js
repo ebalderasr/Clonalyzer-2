@@ -976,7 +976,7 @@ function attachChartEditor(plot, spec) {
                     const raw = data.get(prefix + key);
                     if (raw == null || raw.trim() === "") return null;
                     const value = Number(raw);
-                    if (!Number.isFinite(value) || (log && value <= 0)) throw new Error("Log limits must be positive; all limits must be finite.");
+                    if (!Number.isFinite(value) || (log && value <= 0)) throw new Error("Log limits must be positive. All limits must be finite.");
                     return value;
                 });
                 if (bounds.every(v => v !== null) && bounds[0] >= bounds[1]) throw new Error("Minimum must be less than maximum.");
@@ -1374,7 +1374,7 @@ async function generatePdf() {
         const info = results?.info ?? {};
         const date = new Date().toLocaleDateString("en-GB", { dateStyle: "long" });
         const modeLabel = info.scenario === "variable_volume" ? "Fed-batch" : "Batch";
-        const cloneList = (info.clones ?? []).join(", ") || "—";
+        const cloneList = (info.clones ?? []).join(", ") || "N/A";
 
         // ── Title page ─────────────────────────────────────────────────────────
         doc.setFillColor(240, 246, 255);
@@ -1395,7 +1395,7 @@ async function generatePdf() {
         const meta = [
             `Date: ${date}`,
             `Clones: ${cloneList}`,
-            `Replicates: ${info.n_reps ?? "—"}   ·   Timepoints: ${info.n_timepoints ?? "—"}`,
+            `Replicates: ${info.n_reps ?? "N/A"}   ·   Timepoints: ${info.n_timepoints ?? "N/A"}`,
             `Culture mode: ${modeLabel}`,
         ];
         meta.forEach((line, i) => doc.text(line, W / 2, 97 + i * 8, { align: "center" }));
@@ -1487,7 +1487,7 @@ async function generateCompactPdf() {
 
         const logo = await logoDataUrl(240);
         const info = results?.info ?? {};
-        const cloneList  = (info.clones ?? []).join(", ") || "—";
+        const cloneList  = (info.clones ?? []).join(", ") || "N/A";
         const modeLabel  = info.scenario === "variable_volume" ? "Fed-batch" : "Batch";
         const date       = new Date().toLocaleDateString("en-GB", { dateStyle: "long" });
 

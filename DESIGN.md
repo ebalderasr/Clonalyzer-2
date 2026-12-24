@@ -14,7 +14,7 @@ Referencia visual: <https://ebalderasr.github.io/Clonalyzer-2/> y
 1. **El pie de página es idéntico en todos los programas.** Solo cambian el nombre del
    programa, sus enlaces, su cita y su ausencia en la lista de la suite.
 2. **La cabecera es idéntica** salvo logo, nombre, versión, subtítulo, pasos y, si hace
-   falta, un control extra como el selector de idioma.
+   falta, controles propios de la aplicación. El selector de idioma va en el pie.
 3. Los banners **se generan** con `scripts/hostcell_sync.py`. Si uno necesita algo nuevo,
    se cambia la plantilla aquí y se sincronizan todos.
 4. Cada programa tiene logo propio, hecho con el método de la sección 8.
@@ -29,6 +29,7 @@ Referencia visual: <https://ebalderasr.github.io/Clonalyzer-2/> y
 | `assets/brand/hostcell.js` | Abre y cierra los diálogos de la cabecera | Se copia |
 | `assets/brand/signature.css` | Pie de página | Se copia |
 | `assets/brand/signature.js` | Animación del pie, Cite y Copy | Se copia |
+| `assets/brand/shell.css` | Barras fijas, espacio reservado y controles del pie | Se copia y se carga al final |
 | `assets/brand/header.html`, `footer.html` | Plantillas de los banners | Las usa el script |
 | `assets/brand/starter.html` | Página mínima completa, sin Bootstrap | Punto de partida |
 | `scripts/hostcell_sync.py` | Genera y verifica | Se ejecuta desde aquí |
@@ -67,7 +68,8 @@ que no son tuyos, consérvalos y avisa.
    | `version` | Opcional. Solo si el nombre lleva número, como Clonalyzer **2** |
    | `steps` | Opcional. `[["step-setup","Setup"],["step-results","Results"]]` |
    | `what`, `how` | Opcional. Por defecto `What is <name>?` y `How it works` |
-   | `header_extra` | Opcional. HTML de un solo botón `class="btn-md-text-sm"` |
+   | `header_extra` | Opcional. Controles propios de la aplicación |
+   | `footer_extra` | Opcional. Selector de idioma existente |
    | `page`, `kit` | Opcional. Por defecto `index.html` y `assets/brand` |
 
 4. **Prepara `index.html`.** En `<head>`, los estilos del kit van después de Bootstrap,
@@ -98,6 +100,7 @@ que no son tuyos, consérvalos y avisa.
    <script src="assets/brand/signature.js"></script>
    ```
 
+   Carga `assets/brand/shell.css` después de los estilos de las pantallas.
    Copia de `starter.html` el icono `i-close` y los diálogos `hc-about` y `hc-how`, y
    escribe su contenido (sección 6).
 5. **Borra los estilos anteriores** de la cabecera y el pie. Varios proyectos ya usan
@@ -208,7 +211,7 @@ Patrones de Clonalyzer que conviene repetir, con su código en `index.html` y `s
 
 Anatomía, de izquierda a derecha: logo de 32 px y, a 10 px, nombre con subtítulo debajo;
 pasos centrados, si existen; **What is …?** y **How it works** a la derecha. Fondo blanco,
-borde inferior de 1 px y 66 px de alto mínimo. No queda fija al desplazarse.
+borde inferior de 1 px y 66 px de alto mínimo. La cabecera y el pie permanecen fijos. Solo se desplaza el contenido.
 
 | Ancho | Cambio |
 |---|---|
@@ -441,3 +444,21 @@ El portal documenta la sincronización conjunta en `HostCell/docs/visual-migrati
 `license: ""` omite el enlace cuando no existe licencia; `logo_html` y `legacy_mark`
 permiten conservar los iconos existentes. `title_id` conserva un identificador de
 traducción del título cuando la aplicación ya lo necesita.
+
+## Ajustes aprobados para las barras y el texto
+
+La cabecera y el pie quedan fijos en todas las apps de la suite. `shell.css` se carga
+al final de los estilos. `hostcell.js` mide sus alturas para reservar espacio y evitar
+que oculten campos o resultados. El pie usa una fila común de enlaces y un menú Apps.
+
+Todos los repositorios de la suite tienen MIT por indicación del autor. Los selectores
+de idioma existentes se conservan en `footer_extra`, con su comportamiento original
+y un estilo discreto. No se requiere que las apps sean solo en inglés.
+
+La animación original de Clonalyzer se restaura con `animation: "shared"`. El archivo
+`signature.js` no cambia. YSI conserva su animación específica. Las nuevas animaciones
+de las demás apps siguen pendientes.
+
+La interfaz debe sonar humana y profesional. Usar frases breves, explicaciones
+directas y el detalle necesario para la tarea. No usar punto y coma ni guion largo
+en el texto visible. No cambiar ecuaciones ni cálculos para abreviar una explicación.

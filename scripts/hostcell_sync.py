@@ -15,14 +15,14 @@ import sys
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parents[1] / "assets/brand"
-KIT = ("hostcell.css", "hostcell.js", "signature.css", "signature.js")
+KIT = ("hostcell.css", "hostcell.js", "signature.css", "signature.js", "shell.css")
 # The same list and order in every program; each one leaves itself out.
 SUITE = (("Clonalyzer", "Clonalyzer-2"), ("YSI Processor", "ysi-processor"),
          ("FlowJo Sweetspot", "flowjo-sweetspot-web"), ("PulseGrowth", "PulseGrowth"),
          ("CellSplit", "CellSplit"), ("BioReact Lite", "BioReact-Lite"))
 REQUIRED = ("name", "subtitle", "repo", "citation", "mark")
 OPTIONAL = ("version", "subtitle_more", "steps", "what", "how", "header_extra", "page", "kit",
-            "animation", "logo_html", "license", "legacy_mark", "title_id")
+            "animation", "logo_html", "license", "legacy_mark", "title_id", "footer_extra")
 
 
 class ProjectError(Exception):
@@ -57,7 +57,7 @@ def step_markup(steps):
 
 def render(config):
     """Return the header and footer markup of one project."""
-    text = {key: html.escape(str(config[key])) for key in config if key not in ("steps", "header_extra")}
+    text = {key: html.escape(str(config[key])) for key in config if key not in ("steps", "header_extra", "footer_extra")}
     version, more = text.get("version", ""), text.get("subtitle_more", "")
     extra = config.get("header_extra", "")
     values = {
@@ -70,7 +70,8 @@ def render(config):
         "full_name": f"{text['name']} {version}".strip(),
         "steps": step_markup(config.get("steps")),
         "extra": f"      {extra}\n" if extra else "",
-        "what": text.get("what", f"What is {text['name']}?"), "how": text.get("how", "How it works"),
+        "footer_extra": config.get("footer_extra", ""),
+        "what": text.get("what", "About"), "how": text.get("how", "How it works"),
         "stage": ('<div class="sig-stage" data-sig-pending aria-hidden="true"></div>'
                   if config.get("animation") == "pending" else
                   '<div class="sig-stage"><div class="sig-plots" data-sig-plots role="img" '
@@ -78,7 +79,7 @@ def render(config):
                   '<button type="button" class="sig-toggle" data-sig-toggle aria-label="Pause animation"></button></div>'),
         "license": (f'<li><a href="https://github.com/ebalderasr/{text["repo"]}/blob/main/'
                     f'{html.escape(config.get("license", "LICENSE"))}" target="_blank" '
-                    'rel="noopener noreferrer">MIT License</a></li>'
+                    'rel="noopener noreferrer">MIT</a></li>'
                     if config.get("license", "LICENSE") else ""),
         "suite": "".join(
             f'          <li><a href="https://ebalderasr.github.io/{repo}/" target="_blank" '

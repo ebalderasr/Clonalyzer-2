@@ -16,5 +16,6 @@
       "Results"
     ]
   ],
-  "animation": "pending"
+  "animation": "shared",
+  "license": "LICENSE"
 }

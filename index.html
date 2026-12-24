@@ -45,6 +45,7 @@
   <link rel="stylesheet" href="assets/brand/hostcell.css?v=20261219-kit" />
   <link rel="stylesheet" href="assets/brand/signature.css?v=20261219-kit" />
   <link rel="stylesheet" href="style.css?v=20261219-kit" />
+<link rel="stylesheet" href="assets/brand/shell.css">
 </head>
 
 <body>
@@ -87,8 +88,9 @@
       <button id="step-results" type="button" class="step" disabled><span class="step-dot">2</span>Results</button>
     </nav>
     <div class="hc-header-right">
-      <button type="button" class="btn-md-text-sm" data-hc-dialog="hc-about">What is Clonalyzer?</button>
-      <button type="button" class="btn-md-text-sm" data-hc-dialog="hc-how">How it works</button>
+      <div class="hc-header-controls"></div>
+      <div class="hc-header-help"><button type="button" class="btn-md-text-sm" data-hc-dialog="hc-about">About</button>
+      <button type="button" class="btn-md-text-sm" data-hc-dialog="hc-how">How it works</button></div>
     </div>
   </header>
   <!-- /hostcell:header -->
@@ -426,7 +428,7 @@
   <footer class="sig">
     <div class="sig-inner">
       <div class="sig-main">
-        <div>
+        <div class="sig-author">
           <p class="sig-person">Emiliano Balderas Ramírez</p>
           <p class="sig-role">Bioengineer · PhD candidate<br>Instituto de Biotecnología, UNAM</p>
           <ul class="sig-social">
@@ -435,22 +437,24 @@
             <li><a href="https://www.linkedin.com/in/emilianobalderas/" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
           </ul>
         </div>
-        <div class="sig-stage" data-sig-pending aria-hidden="true"></div>
+        <div class="sig-stage"><div class="sig-plots" data-sig-plots role="img" aria-label="Illustration: culture curves turn into rates, then into integrals and yields"></div><button type="button" class="sig-toggle" data-sig-toggle aria-label="Pause animation"></button></div>
       </div>
-      <nav class="sig-links" aria-label="Related software and project links">
-        <ul>
-          <li><a href="https://hostcell.app/" target="_blank" rel="noopener noreferrer">HostCell Lab Suite</a></li>
+      <nav class="sig-links" aria-label="Suite and project links">
+        <div class="sig-suite">
+          <a href="https://hostcell.app/" target="_blank" rel="noopener noreferrer"><span class="sig-suite-full">HostCell Lab Suite</span><span class="sig-suite-short">HostCell</span></a>
+          <details class="sig-apps" data-hc-apps><summary>Apps</summary><ul>
           <li><a href="https://ebalderasr.github.io/ysi-processor/" target="_blank" rel="noopener noreferrer">YSI Processor</a></li>
           <li><a href="https://ebalderasr.github.io/flowjo-sweetspot-web/" target="_blank" rel="noopener noreferrer">FlowJo Sweetspot</a></li>
           <li><a href="https://ebalderasr.github.io/PulseGrowth/" target="_blank" rel="noopener noreferrer">PulseGrowth</a></li>
           <li><a href="https://ebalderasr.github.io/CellSplit/" target="_blank" rel="noopener noreferrer">CellSplit</a></li>
           <li><a href="https://ebalderasr.github.io/BioReact-Lite/" target="_blank" rel="noopener noreferrer">BioReact Lite</a></li>
-        </ul>
-        <ul>
-          <li>Clonalyzer 2</li>
-          <li><a href="https://github.com/ebalderasr/Clonalyzer-2" target="_blank" rel="noopener noreferrer">Source code</a></li>
-          <li><a href="https://github.com/ebalderasr/Clonalyzer-2/issues" target="_blank" rel="noopener noreferrer">Report an issue</a></li>
-          <li><a href="https://github.com/ebalderasr/Clonalyzer-2/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a></li>
+          </ul></details>
+        </div>
+        <ul class="sig-project">
+          <li class="sig-language"></li>
+          <li><a href="https://github.com/ebalderasr/Clonalyzer-2" target="_blank" rel="noopener noreferrer" aria-label="Source code">Code</a></li>
+          <li><a href="https://github.com/ebalderasr/Clonalyzer-2/issues" target="_blank" rel="noopener noreferrer" aria-label="Report an issue">Issues</a></li>
+          <li><a href="https://github.com/ebalderasr/Clonalyzer-2/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT</a></li>
           <li class="sig-cite"><button type="button" aria-expanded="false" aria-controls="sig-citation" data-sig-cite>Cite</button></li>
         </ul>
       </nav>
@@ -473,7 +477,7 @@
           <p class="intro-lead">Clonalyzer turns the measurements from your CHO cultures into growth, consumption and production rates per cell, so you can compare clones on equal terms.</p>
 
           <h3>Why rates per cell?</h3>
-          <p>A culture can make more product because its cells are better producers, or simply because there are more of them. Concentrations alone cannot tell the two apart. Specific rates can.</p>
+          <p>Compare growth, product output and specific rates across cultures.</p>
 
           <h3>Questions it helps you answer</h3>
           <ul class="intro-questions">
@@ -529,14 +533,14 @@
           </table></div>
           <div class="eq-block">$$\mu = \frac{\ln(VCD_2 / VCD_1)}{\Delta t}$$</div>
           <ul>
-            <li>Glucose, glutamine and carbon rates are positive when consumed; lactate, glutamate and product when produced.</li>
+            <li>Glucose, glutamine and carbon rates are positive when consumed. Lactate, glutamate and product when produced.</li>
             <li>The pre-feed → post-feed step is excluded: it reflects the added medium, not the cells.</li>
             <li>The first feed is detected in each culture from <code>is_post_feed = TRUE</code>. Measure post-feed concentrations after mixing.</li>
             <li><code>Vol_Removed_mL</code> corrects for sampled volume.</li>
           </ul>
 
           <h3>Phase summaries</h3>
-          <p>Only complete intervals inside the window count. Each culture contributes one value; bars show mean ± SD across cultures.</p>
+          <p>Only complete intervals inside the window count. Each culture contributes one value. Bars show mean ± SD across cultures.</p>
           <div class="eq-block">$$q_{\mathrm{phase}} = K\,\frac{\sum_i \Delta A_i}{\sum_i E_i}
             \qquad Y_{\mathrm{phase}} = \frac{\sum_{i}\Delta A_{\mathrm{product},i}}{\sum_{i}\Delta A_{\mathrm{substrate},i}}$$</div>
           <ul>
@@ -544,14 +548,14 @@
             <li>The legacy option averages interval values by duration, so it does not close the balance in general.</li>
             <li>µ and cytometry derivatives are duration-weighted under both options. µ can also use a log-linear regression.</li>
             <li>Yields need consumption above the threshold in <em>Advanced</em>. Thresholds are screening defaults, not instrument precision.</li>
-            <li><em>Exponential</em> and <em>Stationary</em> name the windows you choose; they are not detected.</li>
+            <li><em>Exponential</em> and <em>Stationary</em> name the windows you choose. They are not detected.</li>
           </ul>
 
           <h3>Comparisons</h3>
           <ul>
             <li><strong>Welch + Holm</strong> compares each clone with the control. <strong>ANOVA + Tukey</strong> compares all pairs.</li>
-            <li>Replicates are cultures, not timepoints; each group needs at least two.</li>
-            <li>Heatmap colors saturate at ±100%; labels show the actual change. Hatched cells have missing data or an unstable control.</li>
+            <li>Replicates are cultures, not timepoints. Each group needs at least two.</li>
+            <li>Heatmap colors saturate at ±100%. Labels show the actual change. Hatched cells have missing data or an unstable control.</li>
           </ul>
           </details>
         </div>

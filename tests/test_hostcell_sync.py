@@ -103,3 +103,20 @@ def test_pending_illustration_has_no_empty_pause_control():
 def test_existing_title_translation_hook_is_preserved():
     header = sync.render({**CONFIG, 'title_id': 'heroTitle'})['header']
     assert '<h1 id="heroTitle">CellSplit</h1>' in header
+
+
+def test_language_controls_belong_to_the_footer():
+    blocks = sync.render({**CONFIG,
+                          'header_extra': '<button id="clear">Clear</button>',
+                          'footer_extra': '<button id="lang-en">EN</button>'})
+    assert 'id="clear"' in blocks['header']
+    assert 'id="lang-en"' not in blocks['header']
+    assert blocks['footer'].count('id="lang-en"') == 1
+    assert 'class="sig-language"' in blocks['footer']
+
+
+def test_clonalyzer_mounts_its_original_animation():
+    blocks = sync.render(sync.load_config(ROOT))
+    assert 'data-sig-plots' in blocks['footer']
+    assert 'data-sig-toggle' in blocks['footer']
+    assert 'data-sig-pending' not in blocks['footer']
