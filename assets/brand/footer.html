@@ -10,10 +10,7 @@
             <li><a href="https://www.linkedin.com/in/emilianobalderas/" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
           </ul>
         </div>
-        <div class="sig-stage">
-          <div class="sig-plots" data-sig-plots role="img" aria-label="Illustration: culture curves turn into rates, then into integrals and yields"></div>
-          <button type="button" class="sig-toggle" data-sig-toggle aria-label="Pause animation"></button>
-        </div>
+        {{stage}}
       </div>
       <nav class="sig-links" aria-label="Related software and project links">
         <ul>
@@ -23,7 +20,7 @@
           <li>{{full_name}}</li>
           <li><a href="https://github.com/ebalderasr/{{repo}}" target="_blank" rel="noopener noreferrer">Source code</a></li>
           <li><a href="https://github.com/ebalderasr/{{repo}}/issues" target="_blank" rel="noopener noreferrer">Report an issue</a></li>
-          <li><a href="https://github.com/ebalderasr/{{repo}}/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a></li>
+          {{license}}
           <li class="sig-cite"><button type="button" aria-expanded="false" aria-controls="sig-citation" data-sig-cite>Cite</button></li>
         </ul>
       </nav>

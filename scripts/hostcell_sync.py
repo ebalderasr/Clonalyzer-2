@@ -21,7 +21,8 @@ SUITE = (("Clonalyzer", "Clonalyzer-2"), ("YSI Processor", "ysi-processor"),
          ("FlowJo Sweetspot", "flowjo-sweetspot-web"), ("PulseGrowth", "PulseGrowth"),
          ("CellSplit", "CellSplit"), ("BioReact Lite", "BioReact-Lite"))
 REQUIRED = ("name", "subtitle", "repo", "citation", "mark")
-OPTIONAL = ("version", "subtitle_more", "steps", "what", "how", "header_extra", "page", "kit")
+OPTIONAL = ("version", "subtitle_more", "steps", "what", "how", "header_extra", "page", "kit",
+            "animation", "logo_html", "license", "legacy_mark", "title_id")
 
 
 class ProjectError(Exception):
@@ -33,10 +34,12 @@ def load_config(project):
     if not path.is_file():
         raise ProjectError(f"Missing {path}. DESIGN.md lists its fields.")
     config = json.loads(path.read_text(encoding="utf-8"))
-    missing = [key for key in REQUIRED if not config.get(key)]
+    missing = [key for key in REQUIRED if not config.get(key) and not (key == "mark" and config.get("logo_html"))]
     unknown = sorted(set(config) - set(REQUIRED) - set(OPTIONAL))
     if missing or unknown:
         raise ProjectError(f"hostcell.json: missing {missing}, unknown {unknown}.")
+    if config.get("animation", "shared") not in ("shared", "pending"):
+        raise ProjectError("animation must be 'shared' or 'pending'.")
     return config
 
 
@@ -59,6 +62,8 @@ def render(config):
     extra = config.get("header_extra", "")
     values = {
         "name": text["name"], "mark": text["mark"], "repo": text["repo"],
+        "logo": config.get("logo_html") or f'<img src="{text["mark"]}" alt="" width="32" height="32" />',
+        "title_id": f' id="{text["title_id"]}"' if config.get("title_id") else "",
         "citation": text["citation"], "subtitle": text["subtitle"],
         "version": f'<span class="brand-version">{version}</span>' if version else "",
         "subtitle_more": f"<span> {more}</span>" if more else "",
@@ -66,12 +71,21 @@ def render(config):
         "steps": step_markup(config.get("steps")),
         "extra": f"      {extra}\n" if extra else "",
         "what": text.get("what", f"What is {text['name']}?"), "how": text.get("how", "How it works"),
+        "stage": ('<div class="sig-stage" data-sig-pending aria-hidden="true"></div>'
+                  if config.get("animation") == "pending" else
+                  '<div class="sig-stage"><div class="sig-plots" data-sig-plots role="img" '
+                  'aria-label="Illustration: culture curves turn into rates, then into integrals and yields"></div>'
+                  '<button type="button" class="sig-toggle" data-sig-toggle aria-label="Pause animation"></button></div>'),
+        "license": (f'<li><a href="https://github.com/ebalderasr/{text["repo"]}/blob/main/'
+                    f'{html.escape(config.get("license", "LICENSE"))}" target="_blank" '
+                    'rel="noopener noreferrer">MIT License</a></li>'
+                    if config.get("license", "LICENSE") else ""),
         "suite": "".join(
             f'          <li><a href="https://ebalderasr.github.io/{repo}/" target="_blank" '
             f'rel="noopener noreferrer">{label}</a></li>\n' for label, repo in SUITE if repo != config["repo"]),
     }
-    return {part: re.sub(r"\{\{(\w+)\}\}", lambda match: values[match[1]],
-                         (SOURCE / f"{part}.html").read_text(encoding="utf-8"))
+    return {part: re.sub(r"(?m)[ \t]+$", "", re.sub(r"\{\{(\w+)\}\}", lambda match: values[match[1]],
+                         (SOURCE / f"{part}.html").read_text(encoding="utf-8")))
             for part in ("header", "footer")}
 
 
@@ -120,16 +134,21 @@ def check(project, config, page):
             problems.append(f'The page has no <dialog id="{dialog}">.')
     if len(re.findall(r"<footer\b", page)) != 1:
         problems.append("The page must have a single <footer>: remove the old one.")
-    problems += mark_problems(project / config["mark"])
-    license_file = project / "LICENSE"
-    if not license_file.is_file() or "MIT License" not in license_file.read_text(encoding="utf-8"):
+    if config.get("mark"):
+        if config.get("legacy_mark"):
+            if not (project / config["mark"]).is_file():
+                problems.append("The existing program icon is missing.")
+        else:
+            problems += mark_problems(project / config["mark"])
+    license_file = project / config.get("license", "LICENSE") if config.get("license", "LICENSE") else None
+    if license_file and (not license_file.is_file() or "MIT License" not in license_file.read_text(encoding="utf-8")):
         problems.append("The footer links to an MIT LICENSE the project does not have. Ask the author.")
     if not (project / "CITATION.cff").is_file():
         problems.append("The footer links to CITATION.cff, which is missing.")
     worker = project / "sw.js"
     if worker.is_file():
         cached = worker.read_text(encoding="utf-8")
-        problems += [f"sw.js does not cache {name}." for name in (*KIT, Path(config["mark"]).name) if name not in cached]
+        problems += [f"sw.js does not cache {name}." for name in (*KIT, Path(config["mark"]).name) if name and name not in cached]
     return problems
 
 

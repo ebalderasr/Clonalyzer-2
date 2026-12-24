@@ -430,3 +430,14 @@ tiene `CITATION.cff`**: créalo a partir del de este repositorio con el título 
 4. Sincroniza cada proyecto, compruébalo y publícalo por separado.
 
 La lista de programas del pie está en `SUITE`, dentro de `scripts/hostcell_sync.py`.
+
+## Actualización del 23 de diciembre de 2026
+
+La migración de la suite conserva los iconos existentes y añade `compat.css` y
+`compat.js` para las pantallas heredadas. `animation: "pending"` reserva el espacio
+sin montar animación ni mostrar controles vacíos; las animaciones se revisarán por
+programa. YSI y CellBlock conservan sus animaciones aprobadas y quedan excluidos.
+El portal documenta la sincronización conjunta en `HostCell/docs/visual-migration.md`.
+`license: ""` omite el enlace cuando no existe licencia; `logo_html` y `legacy_mark`
+permiten conservar los iconos existentes. `title_id` conserva un identificador de
+traducción del título cuando la aplicación ya lo necesita.

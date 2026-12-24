@@ -25,6 +25,8 @@
 .sig-social { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px !important; list-style: none; color: var(--sig-accent); }
 
 .sig-stage { position: relative; padding-right: 34px; }
+/* Reserved for the program's illustration, reviewed separately. No animation is mounted. */
+.sig-stage[data-sig-pending] { min-height: 100px; }
 .sig-plots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px; }
 .sig-plot svg { display: block; width: 100%; }
 .sig-plot path { fill: none; stroke: #7f939b; stroke-width: 1; }
@@ -48,7 +50,7 @@
 .sig-citation button:hover { border-color: var(--sig-accent); color: var(--sig-accent); }
 .sig-citation p { overflow-wrap: anywhere; }
 
-@media (max-width: 860px) { .sig-main { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
+@media (max-width: 860px) { .sig-main { grid-template-columns: minmax(0, 1fr); gap: 16px; } .sig-stage[data-sig-pending] { display: none; } }
 @media (max-width: 560px) {
   .sig-plots { gap: 14px; }
   .sig-links { display: grid; gap: 10px; }

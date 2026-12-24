@@ -89,3 +89,17 @@ def test_design_guide_quotes_the_real_values():
     config = json.loads(re.search(r"```json\n(.*?)```", guide, re.S)[1])
     assert set(config) <= set(sync.REQUIRED) | set(sync.OPTIONAL)
     assert (ROOT / "assets/brand/clonalyzer-mark.svg").read_text(encoding="utf-8").strip() in guide
+
+
+def test_pending_illustration_has_no_empty_pause_control():
+    footer = sync.render({**CONFIG, 'animation': 'pending', 'license': ''})['footer']
+    assert 'data-sig-pending' in footer
+    assert 'data-sig-plots' not in footer
+    assert 'data-sig-toggle' not in footer
+    assert 'MIT License' not in footer
+    assert 'data-sig-cite' in footer
+
+
+def test_existing_title_translation_hook_is_preserved():
+    header = sync.render({**CONFIG, 'title_id': 'heroTitle'})['header']
+    assert '<h1 id="heroTitle">CellSplit</h1>' in header

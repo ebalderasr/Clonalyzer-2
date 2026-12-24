@@ -6,5 +6,15 @@
   "repo": "Clonalyzer-2",
   "citation": "Clonalyzer 2: browser-based kinetics analysis for CHO cell culture",
   "mark": "assets/brand/clonalyzer-mark.svg",
-  "steps": [["step-setup", "Setup"], ["step-results", "Results"]]
+  "steps": [
+    [
+      "step-setup",
+      "Setup"
+    ],
+    [
+      "step-results",
+      "Results"
+    ]
+  ],
+  "animation": "pending"
 }

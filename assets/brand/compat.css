@@ -1,0 +1,85 @@
+/* HostCell screen adaptation; computational code and DOM hooks are preserved. */
+:root {
+ --tint:var(--md-primary); --tint-weak:var(--md-primary-light); --tint-glass:var(--md-primary-light);
+ --bg:var(--md-background); --bg-elev:#fff; --bg-glass:#fff; --bg-field:var(--md-surface-1);
+ --label:var(--md-text); --ink:var(--md-text); --muted:var(--md-text-secondary); --secondary:var(--md-text-secondary); --tertiary:#68717d;
+ --secondary-label:var(--md-text-secondary); --text-primary:var(--md-text); --text-secondary:var(--md-text-secondary);
+ --surface:#fff; --surface-alt:var(--md-surface-1); --panel:#fff; --line:var(--md-border); --border:var(--md-border);
+ --separator:var(--md-border); --glass-border:var(--md-border); --glass-bg:#fff;
+ --stroke-1:var(--md-border-strong); --stroke-2:var(--md-border); --stroke-3:var(--md-border);
+ --btn-bg:#fff; --nav-bg:#fff; --btn-bg-ghost-hover:var(--md-primary-light);
+ --accent:var(--md-primary); --accent-soft:var(--md-primary-light); --border-focus:var(--md-primary);
+ --sys-blue:var(--md-primary); --sys-indigo:var(--md-primary); --sys-purple:var(--md-primary); --sys-teal:var(--md-primary);
+ --ok:var(--md-success); --danger:var(--md-error); --warn:#946200; --danger-bg:#fdeeec; --warn-bg:var(--warning-bg); --ok-bg:#edf7f0;
+ --shadow-xs:var(--shadow); --shadow-sm:var(--shadow); --shadow-md:var(--shadow);
+ --radius-xs:7px; --radius-card:10px; --radius-module:10px;
+ --blur:none; --blur-sm:none; --blur-heavy:none; --glass-blur:none;
+ --hc-header-height:0px; --hc-footer-height:0px;
+ --md-on-primary:#fff; --md-primary-container:var(--md-primary-light); --md-on-primary-container:var(--md-primary-dark);
+ --md-secondary:var(--md-primary); --md-tertiary:var(--md-primary);
+ --md-secondary-container:var(--md-primary-light); --md-tertiary-container:var(--md-primary-light);
+ --md-on-secondary: #fff; --md-on-tertiary:#fff; --md-on-secondary-container:var(--md-primary-dark); --md-on-tertiary-container:var(--md-primary-dark);
+ --md-on-surface:var(--md-text); --md-on-surface-variant:var(--md-text-secondary);
+ --md-surface-container-lowest:#fff; --md-surface-container-low:#fff; --md-surface-container:#fff;
+ --md-surface-container-high:var(--md-surface-1); --md-surface-container-highest:var(--md-primary-light);
+ --md-outline:var(--md-border-strong); --md-outline-variant:var(--md-border);
+ --md-shape-sm:7px; --md-shape-md:10px; --md-shape-lg:10px; --md-shape-xl:10px;
+}
+html { height:auto; min-height:100%; background:var(--md-background); }
+body { height:auto; padding-top:0; background:var(--md-background); color:var(--md-text); font-family:var(--font-sans); }
+body::before,.mesh-bg { display:none; }
+body > .hc-header { position:relative; height:auto; flex-shrink:0; z-index:20; overflow:visible; box-shadow:none; }
+.hc-header { grid-template-columns:minmax(0,1fr) auto; }
+.hc-header .hc-logo { background:none; border:0; border-radius:0; box-shadow:none; width:32px; height:32px; }
+.hc-header .hc-logo > svg { width:32px; height:32px; }
+.hc-header .hc-logo-glyph { color:var(--md-primary); font-weight:650; font-size:18px; }
+.hc-header .brand-subtitle { max-width:480px; }
+.hc-header-right { gap:4px; }
+.hc-header .seg { display:flex; gap:2px; padding:0; border:0; background:none; box-shadow:none; }
+.hc-header .seg button { min-height:32px; padding:4px 8px; border:0; border-radius:7px; background:none; color:var(--md-text-secondary); }
+.hc-header .seg button[aria-selected=true] { color:var(--md-primary-dark); background:var(--md-primary-light); }
+.hc-header .btn { min-height:32px; padding:6px 10px; border-radius:7px; box-shadow:none; }
+.hc-header [hidden] { display:none !important; }
+.hc-header .btn-info-badge { width:30px; height:30px; font-size:14px; background:var(--md-surface-1); color:var(--md-primary-dark); border:1px solid var(--md-border); border-radius:7px; }
+body > .sig { margin-top:auto; flex-shrink:0; }
+.card,.plot-card,.table-card,.control-panel,.explain-card,.hero-card,.hero-copy,.module-shell { border-radius:10px; background:#fff; border:1px solid var(--md-border); box-shadow:var(--shadow); backdrop-filter:none; }
+.btn,button.primary { border-radius:7px; box-shadow:none; }
+.btn-primary,button.primary { background:var(--md-primary); color:#fff; }
+input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),select,textarea { border-radius:7px; border-color:var(--md-border-strong); background-color:#fff; color:var(--md-text); }
+.tile.active,.seg-btn.active { background:var(--md-primary-light); color:var(--md-primary-dark); box-shadow:none; }
+.hc-subheader { position:relative; top:auto; background:#fff; border-bottom:1px solid var(--md-border); box-shadow:none; }
+.page-shell { padding-top:24px; padding-bottom:32px; }
+.hc-legacy main { min-width:0; }
+.hc-legacy h1,.hc-legacy h2,.hc-legacy h3,.hc-legacy h4 { font-family:var(--font-sans); }
+.hc-legacy .hero { background:none; }
+.hc-legacy .md-main { padding-top:24px; }
+.hc-kinetic main { padding-top:24px !important; padding-bottom:40px !important; width:100%; }
+.hc-kinetic .module-shell { background:#fff; }
+.hc-portal .md-card { padding:0; }
+.hc-portal .hc-content,.hc-portal .tool-content { width:100%; }
+.hc-portal .hc-hero,.hc-portal .tool-hero { background:#fff; border-bottom:1px solid var(--md-border); }
+.hc-portal .hc-hero::before,.hc-portal .tool-hero::before { display:none; }
+.hc-portal .md-button-filled,.hc-portal .md-button-filled--secondary,.hc-portal .md-button-filled--tertiary { background:var(--md-primary); color:#fff; border-radius:7px; }
+.hc-portal .hc-logo-mark,.hc-portal .hc-hero__logo { background:var(--md-primary-light); box-shadow:none; border:0; }
+.hc-portal .hc-logo-dot { background:var(--md-primary) !important; }
+.hc-portal .hc-category-chip { color:var(--md-primary-dark); background:var(--md-primary-light); border-color:var(--md-border); }
+@media(max-width:900px) { .hc-header { grid-template-columns:minmax(0,1fr); padding-block:10px; gap:8px; } .hc-header-right { grid-column:1; grid-row:auto; justify-self:start; } }
+@media(max-width:600px) { .hc-header-right { justify-self:start; } .hc-header h1 { font-size:19px; } }
+
+/* Full-width banners; spacing belongs to the screen container. */
+.hc-legacy { padding:0; }
+.hc-legacy > .container { width:min(100% - 32px, 760px); margin:24px auto 40px; flex:1; }
+.hc-legacy .panel { border-radius:10px; }
+.hc-legacy .hero { min-width:0; }
+.hc-legacy .hero-copy,.hc-legacy .hero-card { min-width:0; overflow-wrap:anywhere; }
+@media(max-width:700px) { .hc-legacy .hero { grid-template-columns:minmax(0,1fr); } }
+
+/* Portal aliases used by the current Precision Bio layouts. */
+:root { --col-green:var(--md-primary); --col-amber:var(--md-primary); --col-violet:var(--md-primary);
+ --col-green-bg:var(--md-primary-light); --col-amber-bg:var(--md-primary-light); --col-violet-bg:var(--md-primary-light);
+ --col-bg:var(--md-background); --col-s0:#fff; --col-s1:#fff; --col-s2:var(--md-surface-1); --col-s3:var(--md-primary-light);
+ --col-text:var(--md-text); --col-text2:var(--md-text-secondary); --col-text3:#68717d;
+ --col-border:var(--md-border); --col-border2:var(--md-border); --col-border3:var(--md-border-strong);
+}
+.hc-portal { padding:0; }
+.hc-portal .hc-content,.hc-portal .tool-content { flex:1; }
