@@ -110,3 +110,53 @@ html[data-hc-shell] [id] { scroll-margin-top: calc(var(--hc-fixed-header-height)
 .hc-portal .ab-tab { flex-shrink: 0; }
 .hc-portal .ab-tl-right { min-width: 0; flex: 1; }
 .hc-portal .ab-tl-card { overflow-wrap: anywhere; }
+
+/* Shared app canvas, measured from FlowJo SweetSpot Web. */
+:root {
+  --hc-content-max-width: 1480px;
+  --hc-content-gutter: 20px;
+  --hc-content-inner-max-width: calc(var(--hc-content-max-width) - 2 * var(--hc-content-gutter));
+}
+html[data-hc-shell] body > .hc-app-content {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--hc-content-max-width);
+  min-width: 0;
+  margin-inline: auto;
+  padding-inline: var(--hc-content-gutter) !important;
+}
+.hc-app-content > #upload-section,
+.hc-app-content > #setup-section {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin-inline: 0;
+}
+body > header.hc-header {
+  padding-inline: max(var(--hc-content-gutter), calc((100% - var(--hc-content-inner-max-width)) / 2));
+}
+body > footer.sig .sig-inner {
+  width: 100%;
+  max-width: var(--hc-content-max-width);
+  padding-inline: var(--hc-content-gutter);
+}
+body > footer.sig .sig-citation {
+  right: max(var(--hc-content-gutter), calc((100% - var(--hc-content-inner-max-width)) / 2));
+  width: min(680px, calc(100vw - 2 * var(--hc-content-gutter)));
+}
+@media (max-width: 640px) {
+  body > footer.sig .sig-suite { gap: 8px; }
+  body > footer.sig .sig-project { gap: 6px; }
+  body > footer.sig .sig-links { gap: 8px; }
+}
+@media (max-width: 640px) and (min-height: 501px) {
+  body > footer.sig .sig-main { height: 96px; }
+}
+/* Let metric labels reflow as a group instead of spilling into the page gutter. */
+.hc-app-content .metrics-strip .metric-pill { flex-basis: 130px; min-width: 0; }
+/* App-specific disclosure styles must not add space to the shared footer menu. */
+body > footer.sig .sig-apps { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+body > footer.sig .sig-apps > summary { display: block; min-height: 0; margin: 0; font: inherit; color: inherit; }
+@media (max-width: 360px) {
+  body > footer.sig .sig-language .seg button { min-width: 24px; padding-inline: 4px; }
+}

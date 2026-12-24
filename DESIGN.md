@@ -163,7 +163,7 @@ interfaz. La serif se reserva a las gráficas (sección 9).
 
 - Radios: 10 px en tarjetas y diálogos (`--radius`), 7 px en controles (`--radius-sm`).
 - Sombra casi imperceptible en tarjetas; la fuerte solo en diálogos y avisos flotantes.
-- Ancho máximo del contenido: 1440 px más 20 px por lado. Pantalla de carga: 1080 px.
+- Ancho máximo del marco: 1480 px, con 20 px interiores por lado. Carga y resultados comparten el mismo margen.
 - Separación habitual: 8, 10, 14, 16, 20, 24 y 28 px. Controles de 38 px de alto.
 - Los bloques contiguos se alinean arriba y abajo. Si dos módulos forman un paso, van en
   **una sola tarjeta** con una línea divisoria, no en dos tarjetas de distinta altura.
@@ -462,3 +462,14 @@ de las demás apps siguen pendientes.
 La interfaz debe sonar humana y profesional. Usar frases breves, explicaciones
 directas y el detalle necesario para la tarea. No usar punto y coma ni guion largo
 en el texto visible. No cambiar ecuaciones ni cálculos para abreviar una explicación.
+
+## Márgenes comunes de las aplicaciones
+
+El contenedor principal debe incluir `hc-app-content`. El marco se centra y usa
+`--hc-content-max-width: 1480px` y `--hc-content-gutter: 20px`, igual que FlowJo
+SweetSpot Web. El contenido y ambas barras quedan alineados. No se aplican límites
+adicionales a `#upload-section` o `#setup-section`. En las pantallas pequeñas se
+conserva el mismo espacio de 20 px. Los artículos del portal mantienen sus propios
+anchos de lectura.
+
+La comprobación común está en `HostCell/scripts/verify-suite-margins.cjs`.
